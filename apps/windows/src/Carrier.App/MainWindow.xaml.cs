@@ -1,0 +1,60 @@
+using System.Runtime.InteropServices;
+using Carrier.App.Views;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Animation;
+
+namespace Carrier.App;
+
+public sealed partial class MainWindow : Window
+{
+    private static readonly Dictionary<string, Type> Pages = new()
+    {
+        ["conversations"] = typeof(ConversationsPage),
+        ["network"] = typeof(NetworkPage),
+        ["contacts"] = typeof(ContactsPage),
+        ["settings"] = typeof(SettingsPage),
+    };
+
+    public MainWindow()
+    {
+        InitializeComponent();
+
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(AppTitleBar);
+        AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "Carrier.ico"));
+
+        ResizeToDefault();
+
+        NavView.SelectedItem = NavView.MenuItems[0];
+    }
+
+    [LibraryImport("user32.dll")]
+    private static partial uint GetDpiForWindow(nint hwnd);
+
+    private void ResizeToDefault()
+    {
+        uint dpi = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this));
+        double scale = dpi > 0 ? dpi / 96.0 : 1.0;
+        var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
+
+        int width = Math.Min((int)(1280 * scale), area.Width);
+        int height = Math.Min((int)(800 * scale), area.Height);
+        AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(
+            area.X + ((area.Width - width) / 2),
+            area.Y + ((area.Height - height) / 2),
+            width,
+            height));
+    }
+
+    private void OnNavigationSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    {
+        string tag = args.IsSettingsSelected ? "settings" : (args.SelectedItemContainer?.Tag as string ?? "conversations");
+        if (Pages.TryGetValue(tag, out Type? page) && ContentFrame.CurrentSourcePageType != page)
+        {
+            ContentFrame.Navigate(page, null, new EntranceNavigationTransitionInfo());
+        }
+    }
+}

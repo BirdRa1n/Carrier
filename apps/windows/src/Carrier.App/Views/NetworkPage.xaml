@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Carrier.App.Views.NetworkPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:views="using:Carrier.App.Views">
+
+    <views:PlaceholderView
+        Description="Vizinhos ouvidos, força do sinal, estatísticas do repetidor e tempo de ar aparecem aqui quando um dispositivo estiver conectado."
+        Glyph="&#xE701;"
+        Title="Rede mesh" />
+</Page>

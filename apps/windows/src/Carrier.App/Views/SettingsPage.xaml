@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Carrier.App.Views.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls">
+
+    <ScrollViewer>
+        <StackPanel
+            MaxWidth="1000"
+            Padding="40,28,40,40"
+            HorizontalAlignment="Stretch"
+            Spacing="4">
+            <TextBlock Margin="0,0,0,8" Style="{StaticResource TitleTextBlockStyle}" Text="Configurações" />
+
+            <TextBlock Style="{StaticResource CarrierSectionHeaderStyle}" Text="Aparência" />
+
+            <toolkit:SettingsCard Description="Fluent é o padrão. Rádio e Mesh chegam em uma próxima versão." Header="Tema visual">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE790;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <ComboBox MinWidth="180" AutomationProperties.Name="Tema visual" SelectedIndex="{x:Bind ViewModel.ThemeIndex}">
+                    <ComboBoxItem Content="Fluent" />
+                    <ComboBoxItem Content="Rádio (em breve)" IsEnabled="False" />
+                    <ComboBoxItem Content="Mesh (em breve)" IsEnabled="False" />
+                </ComboBox>
+            </toolkit:SettingsCard>
+
+            <toolkit:SettingsCard Description="Sistema segue a configuração do Windows." Header="Modo">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE793;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <ComboBox MinWidth="180" AutomationProperties.Name="Modo" SelectedIndex="{x:Bind ViewModel.ModeIndex, Mode=TwoWay}">
+                    <ComboBoxItem Content="Sistema" />
+                    <ComboBoxItem Content="Claro" />
+                    <ComboBoxItem Content="Escuro" />
+                </ComboBox>
+            </toolkit:SettingsCard>
+
+            <TextBlock Style="{StaticResource CarrierSectionHeaderStyle}" Text="Dispositivo" />
+
+            <toolkit:SettingsCard Description="Nenhum dispositivo conectado." Header="Conexão">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE88E;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <Button Content="Conectar" IsEnabled="False" ToolTipService.ToolTip="Conexão por USB e BLE (em breve)" />
+            </toolkit:SettingsCard>
+
+            <toolkit:SettingsCard Description="433,000 MHz · SF9 · 125 kHz · 14 dBm. Todos os nós precisam usar a mesma configuração." Header="Parâmetros de rádio">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE701;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <Button Content="Editar" IsEnabled="False" ToolTipService.ToolTip="Disponível com um dispositivo conectado" />
+            </toolkit:SettingsCard>
+
+            <TextBlock Style="{StaticResource CarrierSectionHeaderStyle}" Text="Conta e segurança" />
+
+            <toolkit:SettingsCard Description="A identidade ainda não foi criada." Header="Minha identidade">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE72E;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <Button Content="Criar identidade" IsEnabled="False" ToolTipService.ToolTip="Em breve" />
+            </toolkit:SettingsCard>
+
+            <TextBlock Style="{StaticResource CarrierSectionHeaderStyle}" Text="Sobre" />
+
+            <toolkit:SettingsCard Description="{x:Bind ViewModel.VersionText}" Header="Carrier para Windows">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE946;" />
+                </toolkit:SettingsCard.HeaderIcon>
+            </toolkit:SettingsCard>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

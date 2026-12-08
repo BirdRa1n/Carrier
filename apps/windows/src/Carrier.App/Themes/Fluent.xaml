@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Fluent theme (default). Maps the Carrier design tokens to WinUI system resources,
+    so it follows the Windows accent colour and light/dark mode automatically.
+    Token list: docs/design/THEMES.md. Views must use only Carrier* resources.
+-->
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+            <StaticResource x:Key="CarrierBackgroundBrush" ResourceKey="SolidBackgroundFillColorBaseBrush" />
+            <StaticResource x:Key="CarrierSurfaceBrush" ResourceKey="LayerFillColorDefaultBrush" />
+            <StaticResource x:Key="CarrierSurfaceAltBrush" ResourceKey="CardBackgroundFillColorDefaultBrush" />
+            <StaticResource x:Key="CarrierBorderBrush" ResourceKey="CardStrokeColorDefaultBrush" />
+            <StaticResource x:Key="CarrierTextPrimaryBrush" ResourceKey="TextFillColorPrimaryBrush" />
+            <StaticResource x:Key="CarrierTextSecondaryBrush" ResourceKey="TextFillColorSecondaryBrush" />
+            <StaticResource x:Key="CarrierAccentBrush" ResourceKey="AccentFillColorDefaultBrush" />
+            <StaticResource x:Key="CarrierOnAccentBrush" ResourceKey="TextOnAccentFillColorPrimaryBrush" />
+            <StaticResource x:Key="CarrierBubbleOutBrush" ResourceKey="AccentFillColorDefaultBrush" />
+            <StaticResource x:Key="CarrierBubbleOutTextBrush" ResourceKey="TextOnAccentFillColorPrimaryBrush" />
+            <StaticResource x:Key="CarrierBubbleInBrush" ResourceKey="CardBackgroundFillColorDefaultBrush" />
+            <StaticResource x:Key="CarrierBubbleInTextBrush" ResourceKey="TextFillColorPrimaryBrush" />
+            <StaticResource x:Key="CarrierSuccessBrush" ResourceKey="SystemFillColorSuccessBrush" />
+            <StaticResource x:Key="CarrierWarningBrush" ResourceKey="SystemFillColorCautionBrush" />
+            <StaticResource x:Key="CarrierDangerBrush" ResourceKey="SystemFillColorCriticalBrush" />
+        </ResourceDictionary>
+
+        <ResourceDictionary x:Key="Dark">
+            <StaticResource x:Key="CarrierBackgroundBrush" ResourceKey="SolidBackgroundFillColorBaseBrush" />
+            <StaticResource x:Key="CarrierSurfaceBrush" ResourceKey="LayerFillColorDefaultBrush" />
+            <StaticResource x:Key="CarrierSurfaceAltBrush" ResourceKey="CardBackgroundFillColorDefaultBrush" />
+            <StaticResource x:Key="CarrierBorderBrush" ResourceKey="CardStrokeColorDefaultBrush" />
+            <StaticResource x:Key="CarrierTextPrimaryBrush" ResourceKey="TextFillColorPrimaryBrush" />
+            <StaticResource x:Key="CarrierTextSecondaryBrush" ResourceKey="TextFillColorSecondaryBrush" />
+            <StaticResource x:Key="CarrierAccentBrush" ResourceKey="AccentFillColorDefaultBrush" />
+            <StaticResource x:Key="CarrierOnAccentBrush" ResourceKey="TextOnAccentFillColorPrimaryBrush" />
+            <StaticResource x:Key="CarrierBubbleOutBrush" ResourceKey="AccentFillColorDefaultBrush" />
+            <StaticResource x:Key="CarrierBubbleOutTextBrush" ResourceKey="TextOnAccentFillColorPrimaryBrush" />
+            <StaticResource x:Key="CarrierBubbleInBrush" ResourceKey="CardBackgroundFillColorDefaultBrush" />
+            <StaticResource x:Key="CarrierBubbleInTextBrush" ResourceKey="TextFillColorPrimaryBrush" />
+            <StaticResource x:Key="CarrierSuccessBrush" ResourceKey="SystemFillColorSuccessBrush" />
+            <StaticResource x:Key="CarrierWarningBrush" ResourceKey="SystemFillColorCautionBrush" />
+            <StaticResource x:Key="CarrierDangerBrush" ResourceKey="SystemFillColorCriticalBrush" />
+        </ResourceDictionary>
+
+        <!-- High contrast: always defer to the system palette. -->
+        <ResourceDictionary x:Key="HighContrast">
+            <StaticResource x:Key="CarrierBackgroundBrush" ResourceKey="SystemColorWindowColorBrush" />
+            <StaticResource x:Key="CarrierSurfaceBrush" ResourceKey="SystemColorWindowColorBrush" />
+            <StaticResource x:Key="CarrierSurfaceAltBrush" ResourceKey="SystemColorWindowColorBrush" />
+            <StaticResource x:Key="CarrierBorderBrush" ResourceKey="SystemColorWindowTextColorBrush" />
+            <StaticResource x:Key="CarrierTextPrimaryBrush" ResourceKey="SystemColorWindowTextColorBrush" />
+            <StaticResource x:Key="CarrierTextSecondaryBrush" ResourceKey="SystemColorWindowTextColorBrush" />
+            <StaticResource x:Key="CarrierAccentBrush" ResourceKey="SystemColorHighlightColorBrush" />
+            <StaticResource x:Key="CarrierOnAccentBrush" ResourceKey="SystemColorHighlightTextColorBrush" />
+            <StaticResource x:Key="CarrierBubbleOutBrush" ResourceKey="SystemColorHighlightColorBrush" />
+            <StaticResource x:Key="CarrierBubbleOutTextBrush" ResourceKey="SystemColorHighlightTextColorBrush" />
+            <StaticResource x:Key="CarrierBubbleInBrush" ResourceKey="SystemColorWindowColorBrush" />
+            <StaticResource x:Key="CarrierBubbleInTextBrush" ResourceKey="SystemColorWindowTextColorBrush" />
+            <StaticResource x:Key="CarrierSuccessBrush" ResourceKey="SystemColorWindowTextColorBrush" />
+            <StaticResource x:Key="CarrierWarningBrush" ResourceKey="SystemColorWindowTextColorBrush" />
+            <StaticResource x:Key="CarrierDangerBrush" ResourceKey="SystemColorWindowTextColorBrush" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+
+    <!-- Shape tokens -->
+    <CornerRadius x:Key="CarrierBubbleOutCornerRadius">12,4,12,12</CornerRadius>
+    <CornerRadius x:Key="CarrierBubbleInCornerRadius">4,12,12,12</CornerRadius>
+    <CornerRadius x:Key="CarrierCardCornerRadius">8</CornerRadius>
+    <x:Double x:Key="CarrierBubbleMaxWidth">440</x:Double>
+
+</ResourceDictionary>
