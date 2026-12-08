@@ -74,6 +74,9 @@ internal sealed class Reassembler
 
         public DateTimeOffset LastSeen { get; set; }
 
+        /// <summary>When this message was last confirmed, to space out repeated ACKs.</summary>
+        public DateTimeOffset? LastAckAt { get; set; }
+
         public bool IsComplete => _parts is null;
 
         /// <summary>The reassembled plaintext, available once the message completes.</summary>

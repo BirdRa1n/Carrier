@@ -28,11 +28,13 @@ public sealed class MessengerTests : IDisposable
         {
             AckTimeout = TimeSpan.FromSeconds(1),
             FragmentGap = TimeSpan.FromMilliseconds(200),
+            RepeatAckInterval = TimeSpan.FromMilliseconds(300),
         };
         _bobMessenger = new Messenger(_bob, new Counter(), a => a == _alice.Address ? _bobKey : null)
         {
             AckTimeout = TimeSpan.FromSeconds(1),
             FragmentGap = TimeSpan.FromMilliseconds(200),
+            RepeatAckInterval = TimeSpan.FromMilliseconds(300),
         };
 
         _aliceMessenger.Transmitter = _air.Endpoint(_bobMessenger);
@@ -108,6 +110,54 @@ public sealed class MessengerTests : IDisposable
         Assert.True(partial.HasFragment(0));
         Assert.False(partial.HasFragment(1));
         Assert.True(partial.HasFragment(2));
+    }
+
+    [Fact]
+    public async Task Lost_ack_is_repeated_when_the_message_is_resent()
+    {
+        int dropped = 0;
+        _air.Drop = packet => packet[0] == (byte)RadioPacketType.Ack && Interlocked.Exchange(ref dropped, 1) == 0;
+        int shown = 0;
+        _bobMessenger.MessageReceived += (_, _) => Interlocked.Increment(ref shown);
+        Task<OutgoingMessage> settled = Settled(_aliceMessenger);
+
+        _aliceMessenger.SendText(_bob.Address, "chegou?");
+
+        OutgoingMessage message = await settled.WaitAsync(Wait);
+        Assert.Equal(DeliveryState.Delivered, message.State);
+        Assert.Equal(2, message.Attempt);
+        Assert.Equal(1, Volatile.Read(ref shown));
+    }
+
+    [Fact]
+    public async Task Copies_of_a_complete_message_are_confirmed_at_most_once_per_interval()
+    {
+        Task<OutgoingMessage> settled = Settled(_aliceMessenger);
+        _aliceMessenger.SendText(_bob.Address, "oi");
+        Assert.Equal(DeliveryState.Delivered, (await settled.WaitAsync(Wait)).State);
+
+        byte[] data = _air.Sent.Single(p => p[0] == (byte)RadioPacketType.Data);
+        int AckCount() => _air.Sent.Count(p => p[0] == (byte)RadioPacketType.Ack);
+        Assert.Equal(1, AckCount());
+
+        // Three copies arriving over different paths right after the first ACK: no new ACK yet.
+        for (int i = 0; i < 3; i++)
+        {
+            _bobMessenger.HandlePacket(new ReceivedPacket(DateTimeOffset.UtcNow, -90, 0, data));
+        }
+
+        await Task.Delay(100);
+        Assert.Equal(1, AckCount());
+
+        // After the interval, a resend is confirmed again, once.
+        await Task.Delay(_bobMessenger.RepeatAckInterval + TimeSpan.FromMilliseconds(100));
+        for (int i = 0; i < 3; i++)
+        {
+            _bobMessenger.HandlePacket(new ReceivedPacket(DateTimeOffset.UtcNow, -90, 0, data));
+        }
+
+        await Task.Delay(200);
+        Assert.Equal(2, AckCount());
     }
 
     [Fact]

@@ -147,7 +147,11 @@ Se `FRAG` estiver ligado, logo depois do cabeçalho vêm `frag_idx u8` (começa 
 
 1. Descartar se a versão ≠ 0 ou se o pacote for menor que o cabeçalho.
 2. **Deduplicar** pela chave `(src, msg_id, tipo, frag_idx)`, com cache de ao menos 128 entradas e
-   validade de 10 min. Pacote repetido conta em `dup_dropped` e é descartado.
+   validade de 10 min. Pacote repetido conta em `dup_dropped` e é descartado, com uma exceção: se
+   o `dst` for o endereço do usuário conectado (o 1º de `SET_ADDRESSES`, §3.3), a cópia repetida é
+   **entregue ao app de novo** (e nunca retransmitida). Assim o app do destino vê o reenvio de um
+   remetente cujo ACK se perdeu e pode confirmar outra vez (§5.6). A cópia entregue não conta em
+   `dup_dropped`.
 3. **Entregar ao app** (evento `RX`) se o `dst` estiver nos endereços do app, se for broadcast
    ou se o tipo for BEACON.
 4. **Retransmitir** se o repetidor estiver ligado, o TTL for maior que 0 e o `dst` não for o
@@ -235,7 +239,9 @@ cifrado com a mesma chave da conversa.
 **Quando confirmar:**
 
 - ao completar a mensagem, um ACK com `status = 0`;
-- se a mensagem já estava completa (o remetente repetiu porque o ACK se perdeu), outro ACK com `status = 0`;
+- se a mensagem já estava completa (o remetente repetiu porque o ACK se perdeu), outro ACK com
+  `status = 0`. O app recebe cada cópia que chega pela mesh (§4.3, regra 2), então manda **no
+  máximo um ACK repetido por mensagem a cada tempo de ar de um pacote de 255 bytes + 1 s**;
 - se chegou parte dos fragmentos e o canal ficou em silêncio por um tempo (o Windows usa
   2 × tempo de ar de um pacote de 255 bytes + 2 s), um ACK com `status = 1` e o bitmap.
 
@@ -249,11 +255,6 @@ de ar estimado × (TTL + 1). Para grupos, ACK não é pedido no v0.
 - Colisão de endereços de 4 bytes: rara, mas possível. O app deve detectar a colisão e avisar.
 - O BEACON não é assinado no v0 e revela quem está presente na área.
 - Ainda falta confirmar a frequência e a potência permitidas pela Anatel na faixa de 433 MHz.
-- A deduplicação do §4.3 (10 min) também vale para o dispositivo de destino. Se um ACK se perder, o
-  remetente repete fragmentos que o destino já recebeu, e o dispositivo do destino os descarta antes
-  de entregá-los ao app; o destino não confirma de novo, e o remetente termina com a mensagem
-  "sem confirmação" mesmo ela tendo chegado. Avaliar um `retry u8` no cabeçalho ou um pedido de
-  reconfirmação.
 
 ## Histórico
 
@@ -262,3 +263,4 @@ de ar estimado × (TTL + 1). Para grupos, ACK não é pedido no v0.
 | v0-rascunho | 2026-12-08 | Primeira versão |
 | v0-rascunho | 2026-12-08 | §3.3: 1º endereço de `SET_ADDRESSES` = usuário (não retransmite); os demais = grupos. §4.3: limite de tempo de ar como constante de build (10%); campos do BEACON do nó |
 | v0-rascunho | 2026-12-08 | §5.2: base32 da RFC 4648, maiúsculo e sem preenchimento. §5.4: quando fragmentar. §5.6: ordem dos bits do bitmap, cabeçalho do ACK e quando confirmar. §6: deduplicação × reenvio. Vetores `identity`, `dm-key`, `aead` e `fragmentation` |
+| v0-rascunho | 2026-12-08 | §4.3: cópia repetida para o endereço do usuário é entregue ao app (resolve o reenvio após ACK perdido). §5.6: limite de ACKs repetidos |

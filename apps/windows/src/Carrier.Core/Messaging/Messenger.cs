@@ -77,6 +77,7 @@ public sealed class Messenger : IDisposable
     private readonly SemaphoreSlim _radio = new(1, 1);
     private TimeSpan? _ackTimeout;
     private TimeSpan? _fragmentGap;
+    private TimeSpan? _repeatAckInterval;
 
     public Messenger(CarrierIdentity me, IMessageIdSource ids, Func<uint, ConversationKey?> keyFor, TimeProvider? time = null)
     {
@@ -110,6 +111,17 @@ public sealed class Messenger : IDisposable
     {
         get => _fragmentGap ?? (LoRaAirtime.Estimate(Radio, PacketBudget.MaxPacketLength) * 2) + TimeSpan.FromSeconds(2);
         set => _fragmentGap = value;
+    }
+
+    /// <summary>
+    /// Minimum spacing between repeated ACKs for a message that is already complete. The device
+    /// hands every copy addressed to us to the app (PROTOCOL.md §4.3, rule 2), so a resend that
+    /// arrives over several paths would otherwise be confirmed once per copy (§5.6).
+    /// </summary>
+    public TimeSpan RepeatAckInterval
+    {
+        get => _repeatAckInterval ?? LoRaAirtime.Estimate(Radio, PacketBudget.MaxPacketLength) + TimeSpan.FromSeconds(1);
+        set => _repeatAckInterval = value;
     }
 
     public OutgoingMessage SendText(uint to, string text) => Send(to, MessageContent.FromText(text));
@@ -280,13 +292,26 @@ public sealed class Messenger : IDisposable
         FragmentOutcome outcome;
         Reassembler.Entry entry;
         int version;
+        bool ackRequested = header.Flags.HasFlag(RadioPacketOptions.AckRequested);
+        bool repeatAck = false;
         lock (_gate)
         {
-            outcome = _reassembler.Add(header.Source, header.MessageId, header.FragmentIndex, header.FragmentCount, plaintext, _time.GetUtcNow(), out entry);
+            DateTimeOffset now = _time.GetUtcNow();
+            outcome = _reassembler.Add(header.Source, header.MessageId, header.FragmentIndex, header.FragmentCount, plaintext, now, out entry);
             version = entry.Version;
+
+            if (ackRequested && outcome == FragmentOutcome.Completed)
+            {
+                entry.LastAckAt = now;
+            }
+            else if (ackRequested && outcome == FragmentOutcome.Duplicate
+                && (entry.LastAckAt is not { } last || now - last >= RepeatAckInterval))
+            {
+                entry.LastAckAt = now;
+                repeatAck = true;
+            }
         }
 
-        bool ackRequested = header.Flags.HasFlag(RadioPacketOptions.AckRequested);
         switch (outcome)
         {
             case FragmentOutcome.Completed:
@@ -303,7 +328,7 @@ public sealed class Messenger : IDisposable
 
                 break;
 
-            case FragmentOutcome.Duplicate when ackRequested:
+            case FragmentOutcome.Duplicate when repeatAck:
                 // Our earlier ACK was probably lost; confirm again.
                 _ = SendAckAsync(header.Source, AckPayload.ForComplete(header.MessageId));
                 break;
