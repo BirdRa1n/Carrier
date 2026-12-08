@@ -1,0 +1,89 @@
+# Registro de decisões
+
+Decisões de arquitetura, em ordem. Para mudar uma, adicione uma nova entrada que a substitua; não
+apague as antigas.
+
+---
+
+## D-001 · Apps nativos, um por plataforma
+**Data:** 2026-12-08 · **Estado:** aceita
+
+Cada plataforma terá seu próprio app nativo: Windows em WinUI 3/C#, Android em Kotlin/Compose e
+Apple em Swift/SwiftUI.
+
+- **Alternativas consideradas:** Tauri 2 (Rust + web) e Flutter, com uma base única.
+- **Motivo:** visual e integração nativos (BLE, armazenamento seguro, notificações).
+- **Consequência:** o protocolo, a criptografia e a fragmentação serão implementados três vezes. Isso
+  é mitigado por D-005.
+
+## D-002 · Windows: WinUI 3 (Windows App SDK) + C# / .NET 8 ou mais recente
+**Data:** 2026-12-08 · **Estado:** aceita
+
+| Necessidade | Solução |
+|---|---|
+| Serial USB e Bluetooth SPP | `System.IO.Ports.SerialPort` (o SPP aparece como COM) |
+| BLE | `Windows.Devices.Bluetooth` (WinRT) |
+| Criptografia | NSec (libsodium) |
+| Banco local | `Microsoft.Data.Sqlite` |
+| Chaves | DPAPI / Windows Credential Manager |
+
+O WPF foi considerado e preterido: o WinUI 3 entrega Mica e Fluent de fábrica. Limitação aceita:
+o WinUI 3 não tem designer visual, só XAML com Hot Reload.
+
+## D-003 · Visual padrão Fluent, com temas trocáveis (só Windows)
+**Data:** 2026-12-08 · **Estado:** aceita
+
+O tema padrão é o **Fluent**. Na tela de Configurações, a pessoa pode trocar para **Rádio** ou
+**Mesh**. Os três temas funcionam em modo **claro e escuro** (Sistema, Claro ou Escuro). Os
+detalhes estão em [design/THEMES.md](design/THEMES.md).
+
+A troca de tema existe só no app Windows. Os apps mobile seguem o visual nativo de cada sistema.
+
+## D-004 · O dispositivo é "modem + repetidor"; a criptografia fica no app
+**Data:** 2026-12-08 · **Estado:** aceita
+
+O dispositivo não guarda chaves e só lê o cabeçalho em claro. A mesh roda no firmware, para
+funcionar sem app conectado. Detalhes em [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## D-005 · Especificação + vetores de teste como contrato entre plataformas
+**Data:** 2026-12-08 · **Estado:** aceita
+
+O `protocol/PROTOCOL.md` é a fonte da verdade, e `protocol/test-vectors/` traz os casos que todo
+app e o firmware precisam passar. Toda mudança no protocolo atualiza os dois no mesmo commit.
+
+- **Alternativa adiada:** um núcleo único em Rust com bindings (UniFFI) para C#, Kotlin e Swift.
+  Reavaliar se a lógica compartilhada crescer muito.
+
+## D-006 · Criptografia: libsodium e primitivas padrão
+**Data:** 2026-12-08 · **Estado:** aceita (v0)
+
+As primitivas são X25519, Ed25519, HKDF-SHA256, ChaCha20-Poly1305 (IETF) e SHA-256/512.
+**Nenhuma criptografia própria.** As bibliotecas por plataforma são NSec (C#), Lazysodium
+(Kotlin) e CryptoKit (Swift). Limitação do v0: não há *forward secrecy*. Ver [SECURITY.md](SECURITY.md).
+
+## D-007 · Firmware: PlatformIO + Arduino + RadioLib
+**Data:** 2026-12-08 · **Estado:** aceita
+
+- O **PlatformIO** cuida do build, das várias placas num projeto só, dos testes unitários no PC
+  (`pio test -e native`), da CLI e da integração contínua. É o padrão profissional para projetos
+  com mais de uma placa.
+- No ESP32, a plataforma **pioarduino**, um fork da comunidade com o Arduino core 3.x, porque a
+  plataforma oficial do PlatformIO parou no core 2.x.
+- A **RadioLib** é mais completa e mantida que a biblioteca "LoRa" do Sandeep Mistry. Ela suporta
+  o SX127x e também os rádios mais novos (SX126x) para o futuro.
+- **Alternativa:** ESP-IDF puro. É o mais "profissional" no ESP32, mas não atende o ESP8266.
+  Reavaliar se o ESP8266 sair do projeto.
+- **Observação:** o ESP8266 não tem Bluetooth, então só faz serial. Para dispositivos novos,
+  prefira o ESP32.
+
+## D-008 · Ligação app ⇄ dispositivo por serial/BLE (não por Wi-Fi)
+**Data:** 2026-12-08 · **Estado:** aceita
+
+Substitui a ideia inicial de o ESP servir uma página web pelo Wi-Fi. Serial e BLE permitem um app
+nativo de verdade, mantêm as chaves no app e economizam energia.
+
+## D-009 · Documentação em português; código em inglês
+**Data:** 2026-12-08 · **Estado:** aceita
+
+Os documentos, comentários de alto nível e textos da interface ficam em pt-BR. Identificadores,
+nomes de arquivos de código e mensagens de commit ficam em inglês.
