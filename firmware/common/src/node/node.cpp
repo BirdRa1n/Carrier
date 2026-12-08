@@ -80,9 +80,14 @@ void CarrierNode::loop() {
 
   if (state_ == LinkState::Idle) return;  // rádio não iniciou
 
-  if (gRadioIrq) {
+  // O rádio é atendido pela interrupção do DIO0 e, como reserva, pela leitura
+  // do registrador de IRQ via SPI a cada kIrqPollMs. Assim o nó continua
+  // funcionando se o fio do DIO0 estiver solto ou no pino errado.
+  const bool fromIrq = gRadioIrq;
+  if (fromIrq || millis() - lastIrqPollMs_ >= kIrqPollMs) {
     gRadioIrq = false;
-    handleRadioIrq();
+    lastIrqPollMs_ = millis();
+    handleRadioIrq(fromIrq);
   }
 
   // Segurança: se o TxDone nunca chegar, volta a escutar.
@@ -118,12 +123,32 @@ void CarrierNode::startReceive() {
   }
 }
 
-void CarrierNode::handleRadioIrq() {
-  if (state_ == LinkState::Transmitting) {
+void CarrierNode::handleRadioIrq(bool fromIrq) {
+  // Bits do RegIrqFlags do SX127x.
+  constexpr uint16_t kRxDone = 0x40;
+  constexpr uint16_t kTxDone = 0x08;
+
+  const uint16_t flags = radio_->getIRQFlags();
+  bool handled = false;
+  if (state_ == LinkState::Transmitting && (flags & kTxDone)) {
     radio_->finishTransmit();
     finishTx(Status::Ok, txAirtimeMs_);
-  } else if (state_ == LinkState::Receiving) {
-    handleReceived();
+    handled = true;
+  } else if (state_ == LinkState::Receiving && (flags & kRxDone)) {
+    handleReceived();  // readData() limpa as flags
+    handled = true;
+  }
+
+  // Evento achado pela leitura, sem a interrupção ter disparado (nem logo
+  // depois): o DIO0 não está chegando ao pino configurado.
+  if (handled && !fromIrq && !gRadioIrq && !dio0Warned_) {
+    if (++dio0Misses_ >= 2) {
+      dio0Warned_ = true;
+      char msg[96];
+      snprintf(msg, sizeof(msg),
+               "DIO0 sem sinal no GPIO%d: usando leitura por SPI; confira o fio", board_.pinDio0);
+      log(logl::kWarn, msg);
+    }
   }
 }
 

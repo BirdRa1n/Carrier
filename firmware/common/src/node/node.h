@@ -62,7 +62,7 @@ class CarrierNode {
   // Rádio
   bool applyRadioConfig(const RadioConfig& c);
   void startReceive();
-  void handleRadioIrq();
+  void handleRadioIrq(bool fromIrq);
   void handleReceived();
   void serviceTxQueue();
   bool enqueue(const uint8_t* data, size_t len, uint32_t dueMs, TxKind kind, uint8_t seq,
@@ -96,6 +96,11 @@ class CarrierNode {
   Pending* inFlight_ = nullptr;
   uint32_t txStartedMs_ = 0;
   uint32_t txAirtimeMs_ = 0;
+
+  static constexpr uint32_t kIrqPollMs = 5;
+  uint32_t lastIrqPollMs_ = 0;
+  uint8_t dio0Misses_ = 0;
+  bool dio0Warned_ = false;
   Pending queue_[kTxQueueSize];
 
   DedupCache dedup_;
