@@ -39,18 +39,56 @@
 
             <TextBlock Style="{StaticResource CarrierSectionHeaderStyle}" Text="Dispositivo" />
 
-            <toolkit:SettingsCard Description="Nenhum dispositivo conectado." Header="Conexão">
+            <toolkit:SettingsCard Description="{x:Bind ViewModel.Device.StatusText, Mode=OneWay}" Header="Conexão USB">
                 <toolkit:SettingsCard.HeaderIcon>
                     <FontIcon Glyph="&#xE88E;" />
                 </toolkit:SettingsCard.HeaderIcon>
-                <Button Content="Conectar" IsEnabled="False" ToolTipService.ToolTip="Conexão por USB e BLE (em breve)" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <ProgressRing
+                        Width="20"
+                        Height="20"
+                        IsActive="{x:Bind ViewModel.Device.IsBusy, Mode=OneWay}" />
+                    <ComboBox
+                        MinWidth="240"
+                        AutomationProperties.Name="Porta serial"
+                        DisplayMemberPath="DisplayName"
+                        IsEnabled="{x:Bind ViewModel.Device.IsDisconnected, Mode=OneWay}"
+                        ItemsSource="{x:Bind ViewModel.Ports}"
+                        PlaceholderText="Nenhuma porta encontrada"
+                        SelectedItem="{x:Bind ViewModel.SelectedPort, Mode=TwoWay}" />
+                    <Button
+                        AutomationProperties.Name="Atualizar portas"
+                        Command="{x:Bind ViewModel.RefreshPortsCommand}"
+                        IsEnabled="{x:Bind ViewModel.Device.IsDisconnected, Mode=OneWay}"
+                        ToolTipService.ToolTip="Atualizar a lista de portas">
+                        <FontIcon FontSize="14" Glyph="&#xE72C;" />
+                    </Button>
+                    <Button
+                        MinWidth="110"
+                        Command="{x:Bind ViewModel.ToggleConnectionCommand}"
+                        Content="{x:Bind ViewModel.Device.ConnectButtonText, Mode=OneWay}"
+                        Style="{StaticResource AccentButtonStyle}" />
+                </StackPanel>
             </toolkit:SettingsCard>
 
-            <toolkit:SettingsCard Description="433,000 MHz · SF9 · 125 kHz · 14 dBm. Todos os nós precisam usar a mesma configuração." Header="Parâmetros de rádio">
+            <toolkit:SettingsCard Description="{x:Bind ViewModel.Device.RadioSummary, Mode=OneWay}" Header="Parâmetros de rádio">
                 <toolkit:SettingsCard.HeaderIcon>
                     <FontIcon Glyph="&#xE701;" />
                 </toolkit:SettingsCard.HeaderIcon>
-                <Button Content="Editar" IsEnabled="False" ToolTipService.ToolTip="Disponível com um dispositivo conectado" />
+                <Button Content="Editar" IsEnabled="False" ToolTipService.ToolTip="Edição dos parâmetros (em breve)" />
+            </toolkit:SettingsCard>
+
+            <toolkit:SettingsCard Description="Retransmite as mensagens de outras pessoas para ampliar a rede. Elas continuam cifradas e ilegíveis para este dispositivo." Header="Repetidor">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE8EE;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <ToggleSwitch
+                    AutomationProperties.Name="Repetidor"
+                    IsEnabled="{x:Bind ViewModel.Device.IsConnected, Mode=OneWay}"
+                    IsOn="{x:Bind ViewModel.Device.RelayEnabled, Mode=OneWay}"
+                    OffContent="Desligado"
+                    OnContent="Ligado"
+                    Toggled="OnRelayToggled" />
             </toolkit:SettingsCard>
 
             <TextBlock Style="{StaticResource CarrierSectionHeaderStyle}" Text="Conta e segurança" />

@@ -22,6 +22,9 @@ public sealed record AppSettings
     public VisualTheme Theme { get; init; } = VisualTheme.Fluent;
 
     public AppearanceMode Mode { get; init; } = AppearanceMode.System;
+
+    /// <summary>Serial port of the last successful connection, reconnected at startup.</summary>
+    public string? LastPort { get; init; }
 }
 
 [JsonSourceGenerationOptions(WriteIndented = true, UseStringEnumConverter = true)]

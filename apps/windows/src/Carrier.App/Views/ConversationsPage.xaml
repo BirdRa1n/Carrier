@@ -179,10 +179,13 @@
             <Border Grid.Row="3" Style="{StaticResource CarrierCardStyle}">
                 <StackPanel Spacing="4">
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{ThemeResource CarrierTextSecondaryBrush}" />
-                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Nenhum dispositivo" />
+                        <Grid Width="8" Height="8" VerticalAlignment="Center">
+                            <Ellipse Fill="{ThemeResource CarrierSuccessBrush}" Visibility="{x:Bind ViewModel.Device.IsConnected, Mode=OneWay}" />
+                            <Ellipse Fill="{ThemeResource CarrierTextSecondaryBrush}" Visibility="{x:Bind views:BindHelpers.CollapsedWhen(ViewModel.Device.IsConnected), Mode=OneWay}" />
+                        </Grid>
+                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind ViewModel.Device.Title, Mode=OneWay}" />
                     </StackPanel>
-                    <TextBlock Style="{StaticResource CarrierMetaTextStyle}" Text="Conecte um Carrier pela USB para enviar mensagens." TextWrapping="Wrap" />
+                    <TextBlock Style="{StaticResource CarrierMetaTextStyle}" Text="{x:Bind ViewModel.Device.ShortStatus, Mode=OneWay}" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
         </Grid>
@@ -229,7 +232,7 @@
                 Margin="20,12,20,0"
                 IsClosable="True"
                 IsOpen="{x:Bind ViewModel.IsDemoMode}"
-                Message="Nenhum dispositivo conectado. As conversas são exemplos e nada é transmitido."
+                Message="{x:Bind ViewModel.Device.DemoBannerText, Mode=OneWay}"
                 Severity="Informational"
                 Title="Modo demonstração" />
 

@@ -8,8 +8,12 @@ namespace Carrier.App.ViewModels;
 
 public sealed partial class ConversationsViewModel : ObservableObject
 {
-    public ConversationsViewModel()
+    private readonly DeviceService _device;
+
+    public ConversationsViewModel(DeviceService device)
     {
+        _device = device;
+
         foreach (ConversationViewModel conversation in SampleData.CreateConversations())
         {
             Conversations.Add(conversation);
@@ -36,8 +40,10 @@ public sealed partial class ConversationsViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(SendCommand))]
     public partial string Draft { get; set; } = string.Empty;
 
-    /// <summary>No transport exists yet; the UI runs on demonstration data.</summary>
+    /// <summary>Conversations are still demonstration data (no identity or encryption yet).</summary>
     public bool IsDemoMode { get; } = true;
+
+    public DeviceService Device => _device;
 
     public bool HasSelection => SelectedConversation is not null;
 
@@ -111,7 +117,9 @@ public sealed partial class ConversationsViewModel : ObservableObject
         {
             Direction = MessageDirection.Outgoing,
             Text = text,
-            Meta = $"{time} · Não enviada: nenhum dispositivo conectado",
+            Meta = _device.IsConnected
+                ? $"{time} · Não enviada: criptografia ainda não implementada"
+                : $"{time} · Não enviada: nenhum dispositivo conectado",
         });
         conversation.LastMessage = text;
         conversation.LastActivity = time;

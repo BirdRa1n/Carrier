@@ -26,6 +26,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Carrier.Core\Carrier.Core.csproj" />
+    <ProjectReference Include="..\Carrier.Transport\Carrier.Transport.csproj" />
   </ItemGroup>
 
   <ItemGroup>

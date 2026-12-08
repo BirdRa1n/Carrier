@@ -1,5 +1,6 @@
 using Carrier.App.Services;
 using Carrier.App.ViewModels;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 
 namespace Carrier.App;
@@ -11,18 +12,26 @@ public partial class App : Application
         InitializeComponent();
     }
 
+    // Static initializers run in declaration order: dependencies come first.
     public static SettingsStore Settings { get; } = new();
 
     public static ThemeService Theme { get; } = new(Settings);
 
-    public static ConversationsViewModel Conversations { get; } = new();
+    public static DeviceService Device { get; } = new(Settings);
+
+    public static ConversationsViewModel Conversations { get; } = new(Device);
 
     public static MainWindow? MainWindow { get; private set; }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        Device.Attach(DispatcherQueue.GetForCurrentThread());
+
         MainWindow = new MainWindow();
+        MainWindow.Closed += async (_, _) => await Device.DisconnectAsync();
         Theme.Attach(MainWindow);
         MainWindow.Activate();
+
+        _ = Device.TryAutoConnectAsync();
     }
 }

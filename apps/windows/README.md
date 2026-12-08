@@ -31,14 +31,15 @@ apps/windows/
 │   ├── Carrier.App/            WinUI 3: Views (XAML), ViewModels, Themes, App.xaml
 │   │   ├── Themes/             Fluent.xaml (Radio.xaml e Mesh.xaml: planejado)
 │   │   ├── Styles/             estilos comuns, só com tokens Carrier*
-│   │   ├── Services/           SettingsStore, ThemeService, SampleData (demonstração)
+│   │   ├── Services/           SettingsStore, ThemeService, DeviceService, SampleData (demonstração)
 │   │   ├── ViewModels/         Conversations, Conversation, Message, Settings
 │   │   └── Views/              Conversations, Settings, Network, Contacts
 │   ├── Carrier.Core/           .NET puro, sem UI: protocolo, cripto, fragmentação, ACKs
-│   │   ├── Protocol/           Cobs, Crc16, HostFrame, PacketBudget (RadioPacket: planejado)
+│   │   ├── Protocol/           Cobs, Crc16, HostFrame(Reader), HostPayloads, RadioHeader, PacketBudget
+│   │   ├── Link/               IByteLink, HostLinkClient (HELLO, comandos, eventos)
 │   │   ├── Crypto/             (planejado) Identity, ConversationKey, Aead, SafetyNumber
 │   │   └── Messaging/          (planejado) Fragmenter, Reassembler, AckTracker, MsgIdCounter
-│   ├── Carrier.Transport/      (planejado) ISerialLink, SerialPortLink, BleLink
+│   ├── Carrier.Transport/      SerialPortLink, SerialPortCatalog (BleLink: planejado)
 │   └── Carrier.Storage/        (planejado) SQLite: contatos, conversas, mensagens
 └── tests/
     └── Carrier.Core.Tests/     roda os vetores de teste
@@ -52,7 +53,16 @@ referência ao portar para Kotlin e Swift.
 1. **Primeira execução:** criar a identidade, escolher o dispositivo (COM/BLE) e testar a conexão (`HELLO`).
 2. **Conversas:** lista à esquerda, conversa ao centro e painel "Detalhes" opcional à direita.
 3. **Adicionar contato:** QR code ou código em texto, e comparação do número de segurança.
-4. **Rede:** vizinhos, estatísticas e tempo de ar.
+4. **Rede:** vizinhos, estatísticas e pacotes recebidos (atualiza a cada 10 s enquanto aberta).
+
+## Conexão com o dispositivo
+
+- `Configurações → Conexão USB` lista as portas COM pelo nome amigável (WMI); adaptadores
+  CH340/CP210x/FTDI aparecem primeiro. A porta escolhida é lembrada e o app tenta reconectar
+  sozinho ao abrir.
+- A conexão abre a porta a 115200 8N1 com DTR/RTS desligados e faz o `HELLO` com algumas
+  tentativas, porque o ESP pode reiniciar e soltar lixo de boot ao abrir a porta.
+- Feche monitores seriais (PlatformIO, Arduino IDE) antes: a porta COM só aceita um programa.
 5. **Configurações:** ver [docs/design/THEMES.md](../../docs/design/THEMES.md).
 
 ## Temas: como implementar
