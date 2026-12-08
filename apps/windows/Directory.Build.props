@@ -1,0 +1,12 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <Version>0.1.0</Version>
+    <Product>Carrier</Product>
+    <Company>Carrier</Company>
+    <Copyright>Carrier contributors</Copyright>
+  </PropertyGroup>
+</Project>
