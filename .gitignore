@@ -53,3 +53,7 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
+
+# tools/image-lab outputs
+tools/image-lab/results/
+tools/image-lab/.venv/

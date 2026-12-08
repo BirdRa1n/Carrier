@@ -137,3 +137,38 @@ prévia, o tamanho, os pacotes e os segundos de rádio, já que uma foto ocupa o
 por perto.
 - **Alternativas descartadas:** enviar o arquivo original (dezenas de KB, minutos de tempo de ar e
   metadados expostos) e WebP (melhor compressão, mas sem codificador nativo no Windows).
+
+## D-015 · Fotos HD (proposta): AVIF, prévia garantida e camada HD com código fountain
+**Data:** 2026-12-08 · **Estado:** proposta (protótipo em `tools/image-lab`, nada no app ainda)
+
+O protótipo comparou JPEG, JPEG 2000, JPEG XL e AVIF com o mesmo número de bytes de cada modo e
+mediu a qualidade com o SSIMULACRA2 (média de 4 imagens):
+
+| Formato | Garantida (3 KB, 320 px) | HD 720p (17 KB) | Full HD (31 KB) |
+|---|---|---|---|
+| JPEG | 37 | −5 | −10 |
+| JPEG 2000 | 49 | 46 | 44 |
+| JPEG XL | 46 | 51 | 49 |
+| **AVIF** | **57** | **62** | **63** |
+
+- **Formato:** AVIF (libavif com dav1d para decodificar, licenças BSD), no lugar do JPEG XL que
+  tinha sido pensado antes. Nesses tamanhos, o AVIF ganha de 11 a 13 pontos. O JPEG não serve
+  para HD.
+- **Transporte:** uma prévia de ~2 KB com 50% de símbolos de reparo vai primeiro. Depois vem a
+  camada HD como um único bloco com código fountain (RaptorQ) e 25% de reparo, sem ACK por
+  pacote. No fim, o destino pede de uma vez os símbolos que faltam (NACK), e qualquer símbolo
+  novo serve.
+  - Com 20% de perda, a prévia chega em 94% das vezes e o HD completa sem pedido em 85%.
+  - Com 30% de perda, o HD custa ~160 pacotes, contra 208 pacotes e 5 rodadas de ACK no esquema
+    de hoje.
+- **Custo da prévia:** ~10% do tempo de ar, e a nota do HD cai de 63 para 54.
+- **Alternativas descartadas:**
+  - Dividir o HD em faixas, cada uma com seu reparo: blocos pequenos precisam de mais folga, e a
+    nota caiu.
+  - Um bloco FEC sem pedido no fim: falha em 99% das vezes com 30% de perda.
+  - JPEG XL progressivo truncado: a libjxl disponível não decodifica arquivo cortado, e o AVIF
+    ganhou mesmo assim.
+- **Antes de implementar:**
+  - Repetir o teste com fotos de câmera, que comprimem pior.
+  - Definir o tipo de pacote STREAM e o NACK no `protocol/PROTOCOL.md`.
+  - Medir a perda real em rajadas nas placas.
