@@ -7,6 +7,9 @@ As propostas visuais estão no canvas
 - **B · Rádio**
 - **C · Mesh visível**
 - **Configurações**: a tela de troca de tema, em modo escuro
+- **Contatos**: meu código, adicionar contato e números de segurança (Fluent, com ajuste claro/escuro)
+- **Conversas · estados**: sem dispositivo, legendas de entrega e telas vazias (Fluent, com ajuste
+  claro/escuro e um seletor de estado)
 
 ## Regras
 
@@ -131,3 +134,29 @@ destaque do Windows.
 | **Dispositivo** | Conexão (porta COM ou BLE), parâmetros de rádio (frequência, SF, BW, potência, com o aviso "todos os nós precisam usar a mesma configuração"), Repetidor ligado/desligado, limite de tempo de ar |
 | **Conta e segurança** | Meu ID e QR code, exportar backup da identidade, apagar identidade |
 | **Sobre** | Versões do app, do firmware e do protocolo |
+
+## Tela de Contatos (resumo)
+
+| Seção | Itens |
+|---|---|
+| Introdução | Explica que os códigos são trocados por um canal de confiança e que o número de segurança precisa ser igual nos dois aparelhos |
+| **Meu código** | Sem identidade: cartão com "Criar identidade" (botão de destaque). Com identidade: endereço (8 dígitos hex, fonte monoespaçada), código `carrier:v0:…` somente leitura e botão "Copiar" |
+| **Adicionar contato** | Campos Nome e Código, botão "Adicionar" (desativados sem identidade) e uma linha de resultado (sucesso ou erro) |
+| **Meus contatos** | Um cartão por contato: avatar com iniciais, nome, endereço e número de segurança (8 grupos de 5 dígitos, monoespaçado). Lista vazia: "Nenhum contato ainda." |
+
+## Estados da tela de Conversas
+
+- **Sem dispositivo:** uma InfoBar de aviso ("Nenhum dispositivo conectado") fica no topo da
+  conversa, e o cartão do dispositivo na lista mostra "Nenhum dispositivo" com um ponto de aviso.
+- **Telas vazias:** com nenhuma conversa aberta, a área da direita mostra ícone, título e uma
+  frase, conforme o caso: "Crie sua identidade", "Nenhum contato ainda" ou "Escolha uma conversa".
+- **Legenda sob cada balão** (`CarrierTextSecondary`; falha em `CarrierDanger`):
+
+| Balão | Legenda |
+|---|---|
+| Recebido | `HH:mm · direto` ou `via N saltos`, mais `· −NN dBm` quando há RSSI |
+| Enviando | `Enviando…`; numa retransmissão, `Reenviando (tentativa N)…` |
+| Enviado ao rádio | `Enviada · aguardando confirmação` |
+| Confirmado | `Entregue` |
+| Sem ACK após todas as tentativas | `Sem confirmação de entrega` |
+| Falha local | `Não enviada: <motivo>` |
