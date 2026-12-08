@@ -30,7 +30,7 @@ class AddressSet {
 };
 
 struct RxDecision {
-  bool duplicate;  // já visto: descartar (conta em dup_dropped)
+  bool duplicate;  // já visto e não é para o usuário conectado: descartar (conta em dup_dropped)
   bool deliver;    // entregar ao app (evento RX)
   bool relay;      // retransmitir depois de um atraso
 };

@@ -98,16 +98,37 @@ void test_relay_rules() {
   // Repetidor desligado.
   TEST_ASSERT_FALSE(decideRx(header(1, 0x12345678, 3), false, app, true, false).relay);
 
-  // Repetido: só descarta.
-  d = decideRx(header(1, 0xAAAA0001, 3), true, app, true, true);
-  TEST_ASSERT_TRUE(d.duplicate);
-  TEST_ASSERT_FALSE(d.deliver);
-  TEST_ASSERT_FALSE(d.relay);
-
   // Sem app conectado: nada é entregue e tudo com TTL é retransmitido.
   d = decideRx(header(1, 0xAAAA0001, 3), false, app, false, true);
   TEST_ASSERT_FALSE(d.deliver);
   TEST_ASSERT_TRUE(d.relay);
+}
+
+void test_relay_duplicates() {
+  AddressSet app;
+  const uint32_t addrs[] = {0xAAAA0001, 0x6A0B0002};  // usuário, grupo
+  TEST_ASSERT_TRUE(app.set(addrs, 2));
+
+  // Repetido para o usuário conectado: entrega de novo, não retransmite, não conta como repetido.
+  RxDecision d = decideRx(header(1, 0xAAAA0001, 3), true, app, true, true);
+  TEST_ASSERT_FALSE(d.duplicate);
+  TEST_ASSERT_TRUE(d.deliver);
+  TEST_ASSERT_FALSE(d.relay);
+
+  // Repetido para um grupo do app, para outra pessoa ou broadcast: só descarta.
+  const uint32_t others[] = {0x6A0B0002, 0x12345678, kBroadcast};
+  for (uint32_t dst : others) {
+    d = decideRx(header(1, dst, 3), true, app, true, true);
+    TEST_ASSERT_TRUE(d.duplicate);
+    TEST_ASSERT_FALSE(d.deliver);
+    TEST_ASSERT_FALSE(d.relay);
+  }
+
+  // Repetido para o usuário sem app conectado: descarta.
+  d = decideRx(header(1, 0xAAAA0001, 3), true, app, false, true);
+  TEST_ASSERT_TRUE(d.duplicate);
+  TEST_ASSERT_FALSE(d.deliver);
+  TEST_ASSERT_FALSE(d.relay);
 }
 
 void test_address_set_capacity() {
@@ -172,6 +193,7 @@ int main() {
   RUN_TEST(test_dedup_survives_millis_wraparound);
   RUN_TEST(test_dedup_full_cache_evicts_oldest);
   RUN_TEST(test_relay_rules);
+  RUN_TEST(test_relay_duplicates);
   RUN_TEST(test_address_set_capacity);
   RUN_TEST(test_relay_delay_range_and_order);
   RUN_TEST(test_airtime_budget);

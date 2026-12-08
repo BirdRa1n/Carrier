@@ -523,7 +523,7 @@ def wait_rx(dev: Device, msg_id: int, timeout: float) -> Frame | None:
 
 def cmd_test(args) -> int:
     """Teste ponta a ponta entre duas placas ligadas no mesmo PC."""
-    addr_a, addr_b = 0xA0000001, 0xB0000002
+    addr_a, addr_b, group_b = 0xA0000001, 0xB0000002, 0x6B000003
     print(f"Abrindo {args.port_a} e {args.port_b}...")
     a = Device(args.port_a, reset=not args.no_reset, verbose=args.verbose)
     b = Device(args.port_b, reset=not args.no_reset, verbose=args.verbose)
@@ -544,8 +544,8 @@ def cmd_test(args) -> int:
         check("mesma configuração de rádio", ra == rb, str(ra) if ra == rb else f"A: {ra} / B: {rb}")
 
         a.set_addresses([addr_a])
-        b.set_addresses([addr_b])
-        check("SET_ADDRESSES", True, f"A = {addr_a:08X}, B = {addr_b:08X}")
+        b.set_addresses([addr_b, group_b])
+        check("SET_ADDRESSES", True, f"A = {addr_a:08X}, B = {addr_b:08X} + grupo {group_b:08X}")
 
         for n in range(1, args.count + 1):
             for src_dev, dst_dev, src, dst, label in ((a, b, addr_a, addr_b, "A → B"),
@@ -564,15 +564,19 @@ def cmd_test(args) -> int:
                     check(f"{label} #{n}", got == text,
                           f"{airtime} ms no ar, RSSI {rssi} dBm, SNR {snr_q / 4:.2f} dB")
 
-        # A mesma mensagem repetida tem que ser descartada pelo cache de duplicados.
-        pkt = build_test_packet(addr_a, addr_b, "duplicada")
-        msg_id = RadioHeader.unpack(pkt)[0].msg_id
-        a.tx(pkt)
-        first = wait_rx(b, msg_id, args.timeout)
-        a.tx(pkt)
-        second = wait_rx(b, msg_id, min(args.timeout, 5.0))
-        check("deduplicação", first is not None and second is None,
-              "a 2ª cópia foi descartada" if second is None else "a 2ª cópia foi entregue de novo")
+        # PROTOCOL.md §4.3, regra 2: a cópia repetida para um grupo é descartada; a cópia
+        # repetida para o usuário conectado é entregue de novo (para o app reconfirmar).
+        for dst, label, want_again in ((group_b, "deduplicação (grupo)", False),
+                                       (addr_b, "cópia repetida para o usuário", True)):
+            pkt = build_test_packet(addr_a, dst, "duplicada")
+            msg_id = RadioHeader.unpack(pkt)[0].msg_id
+            a.tx(pkt)
+            first = wait_rx(b, msg_id, args.timeout)
+            a.tx(pkt)
+            second = wait_rx(b, msg_id, args.timeout if want_again else min(args.timeout, 5.0))
+            again = second is not None
+            check(label, first is not None and again == want_again,
+                  "a 2ª cópia foi entregue de novo" if again else "a 2ª cópia foi descartada")
 
         sa, sb = a.stats(), b.stats()
         print(f"  Estatísticas A: {sa}")

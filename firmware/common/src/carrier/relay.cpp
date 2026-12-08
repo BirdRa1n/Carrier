@@ -20,7 +20,13 @@ RxDecision decideRx(const RadioHeader& h, bool isDuplicate, const AddressSet& ap
                     bool appConnected, bool relayEnabled) {
   RxDecision d{};
   if (isDuplicate) {
-    d.duplicate = true;
+    // PROTOCOL.md §4.3, regra 2: a cópia repetida para o usuário conectado volta ao app (que
+    // pode reconfirmar quando o ACK se perdeu), mas nunca é retransmitida.
+    if (appConnected && app.isDirect(h.dst)) {
+      d.deliver = true;
+    } else {
+      d.duplicate = true;
+    }
     return d;
   }
 

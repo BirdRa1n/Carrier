@@ -144,7 +144,10 @@ e ganha um teste em `test/`. O `node/` só junta as peças com o rádio e os tra
   cache de duplicados e decide:
   - **entregar ao app** se o `dst` for do app, for broadcast ou for um BEACON;
   - **retransmitir** se o repetidor estiver ligado, o TTL for maior que 0 e o pacote não for só para
-    o usuário conectado aqui.
+    o usuário conectado aqui;
+  - se o pacote for **repetido**, descartar e contar em `dup_dropped`. A exceção é a cópia para o
+    usuário conectado (1º endereço de `SET_ADDRESSES`): ela é entregue ao app de novo, para ele
+    reconfirmar quando o ACK se perdeu, e nunca é retransmitida.
 - **Atraso da retransmissão:** de 50 a 499 ms. Quanto mais fraco o sinal recebido, menor o atraso,
   para que o nó mais distante repasse primeiro.
 - **Transmissão:** fila de 8 pacotes, um por vez. Antes de transmitir, o nó confere o limite de
@@ -202,7 +205,8 @@ python tools/carrier_serial.py test COM4 COM5           # teste ponta a ponta en
 - `test` liga as duas placas ao mesmo tempo e faz o seguinte:
   - confere a versão do protocolo e a configuração do rádio;
   - manda 3 mensagens em cada sentido, mostrando o tempo de ar, o RSSI e o SNR;
-  - verifica se uma cópia repetida é descartada pela deduplicação.
+  - verifica se uma cópia repetida para um grupo é descartada pela deduplicação e se a cópia
+    repetida para o endereço do usuário é entregue de novo (PROTOCOL.md §4.3, regra 2).
   
   Termina com `RESULTADO: tudo certo` (código de saída 0) ou com a lista das falhas.
 - Abrir a porta reinicia o ESP (DTR/RTS), e o script espera 2 s pelo boot. Use `--no-reset` para
