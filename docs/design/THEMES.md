@@ -1,71 +1,74 @@
-# Temas do app Windows
+# Windows app themes
 
-As propostas visuais estão no canvas
-[Carrier — Propostas de design](https://claude.ai/artifact/DLbeSNyJvjiRkwxd5PiK7q):
+The visual proposals live on the design canvas
+[Carrier — Propostas de design](https://claude.ai/artifact/DLbeSNyJvjiRkwxd5PiK7q) (*design proposals*):
 
-- **A · Fluent nativo** (padrão)
-- **B · Rádio**
-- **C · Mesh visível**
-- **Configurações**: a tela de troca de tema, em modo escuro
-- **Contatos**: meu código, adicionar contato e números de segurança (Fluent, com ajuste claro/escuro)
-- **Fotos**: balões de foto, progresso do envio e do recebimento e o diálogo de custo (Fluent, com
-  ajustes de claro/escuro, enviando e diálogo)
-- **Conversas · estados**: sem dispositivo, legendas de entrega, verificação da chave e telas
-  vazias (Fluent, com ajustes de claro/escuro, estado, verificado e diálogo)
+- **A · Native Fluent** (default)
+- **B · Rádio** (*Radio*)
+- **C · Visible mesh** (the **Mesh** theme)
+- **Settings**: the theme-switching screen, in dark mode
+- **Contacts**: my code, adding a contact and safety numbers (Fluent, with a light/dark toggle)
+- **Photos**: photo bubbles, send and receive progress and the cost dialog (Fluent, with
+  light/dark, sending and dialog toggles)
+- **Conversations · states**: no device, delivery captions, key verification and empty screens
+  (Fluent, with light/dark, state, verified and dialog toggles)
 
-## Regras
+> UI text is in Brazilian Portuguese. Strings quoted below are shown exactly as they appear in the
+> app, followed by an English gloss in *italics* where it helps.
 
-1. **O padrão é o Fluent.** Na primeira execução, o app usa Fluent no modo "Sistema".
-2. Em **Configurações › Aparência**, a pessoa escolhe:
-   - **Tema visual:** Fluent, Rádio ou Mesh;
-   - **Modo:** Sistema (segue o Windows), Claro ou Escuro.
-3. **Todo tema tem variante clara e escura.** Nenhuma tela pode ficar presa a um modo só.
-4. **Alto contraste:** quando o Windows está em alto contraste, o app ignora o tema e usa as cores
-   do sistema.
-5. A troca vale **na hora**, sem reiniciar o app, e é salva nas preferências locais.
-6. A troca de tema existe **só no Windows**. Os apps mobile seguem o visual nativo de cada sistema.
+## Rules
 
-## O que um tema muda e o que não muda
+1. **Fluent is the default.** On first run, the app uses Fluent in "Sistema" (*System*) mode.
+2. In **Configurações › Aparência** (*Settings › Appearance*), the user chooses:
+   - **Visual theme:** Fluent, Rádio or Mesh;
+   - **Mode:** Sistema (follows Windows), Claro (*Light*) or Escuro (*Dark*).
+3. **Every theme has a light and a dark variant.** No screen may be stuck in a single mode.
+4. **High contrast:** when Windows is in high-contrast mode, the app ignores the theme and uses the
+   system colours.
+5. Switching takes effect **immediately**, without restarting the app, and is saved in the local
+   preferences.
+6. Theme switching exists **only on Windows**. The mobile apps follow each system's native look.
 
-| Muda | Não muda |
+## What a theme changes and what it does not
+
+| Changes | Does not change |
 |---|---|
-| Cores, fontes, raios dos cantos, densidade | Estrutura das páginas e navegação |
-| Fundo da janela (Mica ou sólido) | Funcionalidades disponíveis |
-| Estado inicial dos painéis opcionais | Textos e ordem dos controles |
+| Colours, fonts, corner radii, density | Page structure and navigation |
+| Window background (Mica or solid) | Available features |
+| Initial state of the optional panels | Text and the order of controls |
 
-Os painéis vistos nas propostas existem em **todos** os temas, apenas abertos ou fechados por
-padrão:
+The panels seen in the proposals exist in **every** theme; they are only open or closed by default:
 
-| Painel / opção | Fluent | Rádio | Mesh |
+| Panel / option | Fluent | Rádio | Mesh |
 |---|---|---|---|
-| Painel "Detalhes" à direita (caminho, segurança, rede) | Fechado | Aberto, seção Rede | Aberto, seções Caminho e Segurança |
-| Métricas de rádio sob cada mensagem (RSSI, SNR, rota) | Não | Sim | Não |
-| Progresso de imagem | Barra | Grade de pedaços | Anel |
+| "Detalhes" (*Details*) panel on the right (path, security, network) | Closed | Open, Network section | Open, Path and Security sections |
+| Radio metrics under each message (RSSI, SNR, route) | No | Yes | No |
+| Image progress | Bar | Grid of pieces | Ring |
 
 ## Tokens
 
-Cada tema define estes tokens nas variantes `Light` e `Dark`. O código da interface usa **só os
-tokens**, nunca cores fixas.
+Each theme defines these tokens in `Light` and `Dark` variants. UI code uses **only the tokens**,
+never hard-coded colours.
 
-| Token | Uso |
+| Token | Use |
 |---|---|
-| `CarrierBackground` | Fundo da janela ou do painel principal |
-| `CarrierSurface` | Cartões, área de conversa |
-| `CarrierSurfaceAlt` | Lista lateral, campos de busca e de mensagem |
-| `CarrierBorder` | Divisórias e contornos |
-| `CarrierTextPrimary` / `CarrierTextSecondary` | Texto principal / secundário |
-| `CarrierAccent` / `CarrierOnAccent` | Destaque / texto sobre o destaque |
-| `CarrierBubbleOut` / `CarrierBubbleOutText` | Balão enviado |
-| `CarrierBubbleIn` / `CarrierBubbleInText` | Balão recebido |
-| `CarrierSuccess` / `CarrierWarning` / `CarrierDanger` | Estados (conectado, sinal fraco, erro) |
-| `CarrierScrim` / `CarrierOnScrim` | Fundo do visualizador de foto / texto e ícones sobre ele |
+| `CarrierBackground` | Background of the window or the main panel |
+| `CarrierSurface` | Cards, conversation area |
+| `CarrierSurfaceAlt` | Side list, search and message fields |
+| `CarrierBorder` | Dividers and outlines |
+| `CarrierTextPrimary` / `CarrierTextSecondary` | Primary / secondary text |
+| `CarrierAccent` / `CarrierOnAccent` | Accent / text on the accent |
+| `CarrierBubbleOut` / `CarrierBubbleOutText` | Sent bubble |
+| `CarrierBubbleIn` / `CarrierBubbleInText` | Received bubble |
+| `CarrierSuccess` / `CarrierWarning` / `CarrierDanger` | States (connected, weak signal, error) |
+| `CarrierScrim` / `CarrierOnScrim` | Photo viewer background / text and icons on it |
 
-### Fluent (padrão)
+### Fluent (default)
 
-Usa os recursos do próprio WinUI, que já trazem as variantes clara e escura e seguem a cor de
-destaque do Windows.
+Uses WinUI's own resources, which already come with light and dark variants and follow the Windows
+accent colour.
 
-| Token | Mapeia para |
+| Token | Maps to |
 |---|---|
 | Background | `Mica` (backdrop) + `SolidBackgroundFillColorBaseBrush` |
 | Surface | `LayerFillColorDefaultBrush` |
@@ -76,17 +79,18 @@ destaque do Windows.
 | BubbleOut | `AccentFillColorDefaultBrush` |
 | BubbleIn | `CardBackgroundFillColorDefaultBrush` |
 | Success / Warning / Danger | `SystemFillColorSuccessBrush` / `…CautionBrush` / `…CriticalBrush` |
-| Scrim / OnScrim | `#0A0A0A` / `#FFFFFF` nas duas variantes (alto contraste: `SystemColorWindowColor` / `…WindowTextColor`) |
+| Scrim / OnScrim | `#0A0A0A` / `#FFFFFF` in both variants (high contrast: `SystemColorWindowColor` / `…WindowTextColor`) |
 
-- **Fonte:** Segoe UI Variable.
-- **Cantos:** 4 px nos controles e 8 px nos painéis (os padrões do WinUI).
-- **Opção:** "Usar a cor de destaque do Windows", ligada por padrão. Desligada, usa `#005FB8`.
+- **Font:** Segoe UI Variable.
+- **Corners:** 4 px on controls and 8 px on panels (the WinUI defaults).
+- **Option:** "Usar a cor de destaque do Windows" (*Use the Windows accent colour*), on by default.
+  When off, the accent is `#005FB8`.
 
 ### Rádio
 
-- **Fontes:** Inter (texto) e JetBrains Mono (métricas e IDs). Ambas OFL, empacotadas com o app.
-- **Cantos:** 4–6 px.
-- **Fundo:** sólido, sem Mica.
+- **Fonts:** Inter (text) and JetBrains Mono (metrics and IDs). Both OFL, bundled with the app.
+- **Corners:** 4–6 px.
+- **Background:** solid, no Mica.
 
 | Token | Dark (original) | Light |
 |---|---|---|
@@ -99,7 +103,7 @@ destaque do Windows.
 | Accent | `#F5A524` | `#9A5B00` |
 | OnAccent | `#1A1204` | `#FFFFFF` |
 | BubbleOut / Text | `#1E2529` / `#E7E9E8` | `#E3E7E6` / `#111518` |
-| BubbleIn / Text | transparente com borda / `#E7E9E8` | `#FFFFFF` com borda / `#111518` |
+| BubbleIn / Text | transparent with border / `#E7E9E8` | `#FFFFFF` with border / `#111518` |
 | Success | `#5FD08A` | `#1E7A45` |
 | Warning | `#F5A524` | `#9A5B00` |
 | Danger | `#FF7A59` | `#B3361A` |
@@ -107,9 +111,9 @@ destaque do Windows.
 
 ### Mesh
 
-- **Fonte:** Manrope (OFL), empacotada com o app.
-- **Cantos:** 14 px nos cartões e 18 px nos balões.
-- **Fundo:** sólido. A variante escura pode usar Mica Alt.
+- **Font:** Manrope (OFL), bundled with the app.
+- **Corners:** 14 px on cards and 18 px on bubbles.
+- **Background:** solid. The dark variant may use Mica Alt.
 
 | Token | Light (original) | Dark |
 |---|---|---|
@@ -121,89 +125,99 @@ destaque do Windows.
 | TextSecondary | `#56616B` | `#9DB0AC` |
 | Accent | `#0E7C72` | `#2BB3A3` |
 | OnAccent | `#FFFFFF` | `#06201D` |
-| AccentSoft (seleção, selo "Protegida") | `#E3F4F1` | `#173B37` |
+| AccentSoft (selection, "Protegida" — *Protected* — badge) | `#E3F4F1` | `#173B37` |
 | BubbleOut / Text | `#0E7C72` / `#FFFFFF` | `#2BB3A3` / `#06201D` |
-| BubbleIn / Text | `#FFFFFF` com borda / `#17202A` | `#1C2A28` / `#E8F0EE` |
+| BubbleIn / Text | `#FFFFFF` with border / `#17202A` | `#1C2A28` / `#E8F0EE` |
 | Success | `#1E9E5A` | `#4CC38A` |
 | Warning | `#B45309` | `#F0A04B` |
 | Danger | `#C62828` | `#FF7B72` |
 | Scrim / OnScrim | `#0A0A0A` / `#FFFFFF` | `#0A0A0A` / `#FFFFFF` |
 
-> Todas as combinações de texto sobre fundo precisam de contraste ≥ 4,5:1 (≥ 3:1 para texto
-> de 24 px ou mais). Ao criar ou alterar um token, confira o contraste nas duas variantes.
+> Every text-on-background combination needs a contrast of ≥ 4.5:1 (≥ 3:1 for text of 24 px or
+> larger). When you create or change a token, check the contrast in both variants.
 
-## Tela de Configurações (resumo)
+## Settings screen (summary)
 
-| Seção | Itens |
+| Section | Items |
 |---|---|
-| **Aparência** | Tema visual (cartões com miniatura: Fluent · Rádio · Mesh), Modo (Sistema/Claro/Escuro), Usar a cor de destaque do Windows (só Fluent), Mostrar métricas de rádio nas mensagens |
-| **Dispositivo** | Conexão (porta COM ou BLE), parâmetros de rádio (frequência, SF, BW, potência, com o aviso "todos os nós precisam usar a mesma configuração"), Repetidor ligado/desligado, limite de tempo de ar |
-| **Conta e segurança** | Meu ID e QR code, exportar backup da identidade, apagar identidade |
-| **Sobre** | Versões do app, do firmware e do protocolo |
+| **Aparência** (*Appearance*) | Visual theme (cards with a thumbnail: Fluent · Rádio · Mesh), Mode (Sistema/Claro/Escuro), Use the Windows accent colour (Fluent only), Show radio metrics on messages |
+| **Dispositivo** (*Device*) | Connection (COM port or BLE), radio parameters (frequency, SF, BW, power, with the warning "todos os nós precisam usar a mesma configuração" — *all nodes must use the same configuration*), relay on/off, airtime limit |
+| **Conta e segurança** (*Account and security*) | My ID and QR code, export an identity backup, delete the identity |
+| **Sobre** (*About*) | App, firmware and protocol versions |
 
-## Tela de Contatos (resumo)
+## Contacts screen (summary)
 
-| Seção | Itens |
+| Section | Items |
 |---|---|
-| Introdução | Explica que os códigos são trocados por um canal de confiança e que o número de segurança precisa ser igual nos dois aparelhos |
-| **Meu código** | Sem identidade: cartão com "Criar identidade" (botão de destaque). Com identidade: endereço (8 dígitos hex, fonte monoespaçada), código `carrier:v0:…` somente leitura e botão "Copiar" |
-| **Adicionar contato** | Campos Nome e Código, botão "Adicionar" (desativados sem identidade) e uma linha de resultado (sucesso ou erro) |
-| **Meus contatos** | Um cartão por contato: avatar com iniciais, nome, endereço, número de segurança (8 grupos de 5 dígitos, monoespaçado) e o estado da verificação. Lista vazia: "Nenhum contato ainda." |
+| Introduction | Explains that codes are exchanged over a trusted channel and that the safety number must be the same on both devices |
+| **Meu código** (*My code*) | No identity: a card with "Criar identidade" (*Create identity*, accent button). With an identity: the address (8 hex digits, monospaced font), the read-only `carrier:v0:…` code and a "Copiar" (*Copy*) button |
+| **Adicionar contato** (*Add contact*) | Nome (*Name*) and Código (*Code*) fields, an "Adicionar" (*Add*) button (disabled without an identity) and a result line (success or error) |
+| **Meus contatos** (*My contacts*) | One card per contact: avatar with initials, name, address, safety number (8 groups of 5 digits, monospaced) and the verification state. Empty list: "Nenhum contato ainda." (*No contacts yet.*) |
 
-## Estados da tela de Conversas
+## Conversations screen states
 
-- **Sem dispositivo:** uma InfoBar de aviso ("Nenhum dispositivo conectado") fica no topo da
-  conversa, e o cartão do dispositivo na lista mostra "Nenhum dispositivo" com um ponto de aviso.
-- **Verificação:** o cabeçalho da conversa mostra um cadeado (`CarrierSuccess`) e "Criptografado de
-  ponta a ponta" quando o contato foi verificado; senão, um aviso (`CarrierWarning`) e "Chave não
-  verificada". O botão "Verificar chave" abre um diálogo com o número de segurança em duas linhas
-  de 4 grupos, monoespaçado, e o botão "Os números são iguais" (ou "Remover verificação").
-- **Telas vazias:** com nenhuma conversa aberta, a área da direita mostra ícone, título e uma
-  frase, conforme o caso: "Crie sua identidade", "Nenhum contato ainda" ou "Escolha uma conversa".
-- **Legenda sob cada balão** (`CarrierTextSecondary`; falha em `CarrierDanger`):
+- **No device:** a warning InfoBar ("Nenhum dispositivo conectado" — *No device connected*) sits at
+  the top of the conversation, and the device card in the list shows "Nenhum dispositivo"
+  (*No device*) with a warning dot.
+- **Verification:** the conversation header shows a padlock (`CarrierSuccess`) and "Criptografado
+  de ponta a ponta" (*End-to-end encrypted*) when the contact has been verified; otherwise a warning
+  (`CarrierWarning`) and "Chave não verificada" (*Key not verified*). The "Verificar chave"
+  (*Verify key*) button opens a dialog with the safety number on two lines of 4 groups, monospaced,
+  and the button "Os números são iguais" (*The numbers match*) — or "Remover verificação"
+  (*Remove verification*).
+- **Empty screens:** with no conversation open, the right-hand area shows an icon, a title and a
+  sentence, depending on the case: "Crie sua identidade" (*Create your identity*), "Nenhum contato
+  ainda" (*No contacts yet*) or "Escolha uma conversa" (*Pick a conversation*).
+- **Caption under each bubble** (`CarrierTextSecondary`; failures in `CarrierDanger`):
 
-| Balão | Legenda |
+| Bubble | Caption |
 |---|---|
-| Recebido | `HH:mm · direto` ou `via N saltos`, mais `· −NN dBm` quando há RSSI |
-| Enviando | `Enviando…`; numa retransmissão, `Reenviando (tentativa N)…` |
-| Enviado ao rádio | `Enviada · aguardando confirmação` |
-| Confirmado | `Entregue` |
-| Sem ACK após todas as tentativas | `Sem confirmação de entrega` |
-| Falha local | `Não enviada: <motivo>` |
+| Received | `HH:mm · direto` (*direct*) or `via N saltos` (*via N hops*), plus `· −NN dBm` when RSSI is available |
+| Sending | `Enviando…` (*Sending…*); on a retransmission, `Reenviando (tentativa N)…` (*Resending (attempt N)…*) |
+| Handed to the radio | `Enviada · aguardando confirmação` (*Sent · awaiting confirmation*) |
+| Acknowledged | `Entregue` (*Delivered*) |
+| No ACK after every attempt | `Sem confirmação de entrega` (*No delivery confirmation*) |
+| Local failure | `Não enviada: <motivo>` (*Not sent: <reason>*) |
 
-## Fotos na conversa
+## Photos in a conversation
 
-- **Balão de foto:** a imagem ocupa o balão (fundo `CarrierBubbleIn` ou `CarrierBubbleOut`, com
-  4 px de margem), mostrada em até 2× o tamanho real e no máximo 288 px de largura. A legenda
-  inclui o tamanho: `14:02 · 2,6 KB · via 2 saltos · −108 dBm`.
-- **Enviando:** uma barra de progresso fina dentro do balão enviado, na cor `CarrierBubbleOutText`,
-  e a legenda `Enviando pedaço 8 de 14…` (`Reenviando pedaço 1 de 2…` quando faltam fragmentos).
-  Ao terminar, volta à legenda de entrega.
-- **Recebendo:** abaixo do campo de mensagem, à esquerda, aparece `Recebendo de Ana: pedaço 5 de
-  14…` (`CarrierTextSecondary`) enquanto uma mensagem longa chega.
-- **Confirmação:** o botão de clipe abre o seletor de arquivos e, depois, um diálogo "Enviar foto
-  para Ana?" com a prévia reduzida, as dimensões, o tamanho, os pacotes e os segundos de rádio, e os
-  botões Enviar (destaque) e Cancelar. A escolha "Qualidade" oferece Garantida (JPEG pequeno, entrega confirmada),
-  HD 720p e Full HD (AVIF em camadas, com prévia), cada uma com tamanho, pacotes e tempo de rádio;
-  as opções HD ficam desativadas em SF12.
-- **Prévia chegando:** numa foto HD, o balão recebido mostra primeiro a prévia, com a legenda
-  `prévia, a foto em HD ainda está chegando`, e troca pela foto completa quando ela termina.
+- **Photo bubble:** the image fills the bubble (`CarrierBubbleIn` or `CarrierBubbleOut` background,
+  with a 4 px margin), shown at up to 2× its real size and at most 288 px wide. The caption
+  includes the size: `14:02 · 2,6 KB · via 2 saltos · −108 dBm`.
+- **Sending:** a thin progress bar inside the sent bubble, in `CarrierBubbleOutText`, and the
+  caption `Enviando pedaço 8 de 14…` (*Sending piece 8 of 14…*) — or `Reenviando pedaço 1 de 2…`
+  (*Resending piece 1 of 2…*) when fragments are missing. When it finishes, it goes back to the
+  delivery caption.
+- **Receiving:** below the message field, on the left, `Recebendo de Ana: pedaço 5 de 14…`
+  (*Receiving from Ana: piece 5 of 14…*, `CarrierTextSecondary`) is shown while a long message
+  arrives.
+- **Confirmation:** the paper-clip button opens the file picker and then a dialog, "Enviar foto
+  para Ana?" (*Send photo to Ana?*), with the reduced preview, the dimensions, the size, the packets
+  and the seconds of airtime, and the buttons Enviar (*Send*, accent) and Cancelar (*Cancel*). The
+  "Qualidade" (*Quality*) choice offers Garantida (*Guaranteed*: small JPEG, confirmed delivery),
+  HD 720p and Full HD (layered AVIF, with a preview), each with its size, packets and airtime; the
+  HD options are disabled at SF12.
+- **Preview arriving:** for an HD photo, the received bubble first shows the preview, with the
+  caption `prévia, a foto em HD ainda está chegando` (*preview, the HD photo is still arriving*),
+  and swaps it for the full photo when it completes.
 
-### Visualizador de foto
+### Photo viewer
 
-Clicar numa foto (ou Enter/Espaço com ela focada; nome acessível "Foto de 1280 × 800 pixels,
-18,8 KB") abre a foto por cima da tela de Conversas:
+Clicking a photo (or pressing Enter/Space while it has focus; accessible name "Foto de 1280 × 800
+pixels, 18,8 KB" — *Photo of 1280 × 800 pixels, 18.8 KB*) opens the photo on top of the
+Conversations screen:
 
-- **Fundo:** `CarrierScrim`, opaco e escuro nos dois modos, porque fotos se julgam melhor sobre
-  fundo escuro. Texto e ícones em `CarrierOnScrim`. Em alto contraste, as cores do sistema.
-- **Barra superior:** à esquerda, quem enviou ("Você" ou o nome do contato) e a posição
-  (`3 de 4`), com a data, as dimensões e o tamanho abaixo (`08/12 20:27 · 1280 × 800 · 18,8 KB`).
-  À direita, botões só de ícone, com dica: Diminuir zoom, a porcentagem, Aumentar zoom,
-  Salvar como… e Fechar.
-- **Imagem:** abre inteira na janela, nunca acima de 100 % (fotos pequenas não ficam borradas).
-  Roda do mouse com Ctrl, pinça e os botões dão zoom de 10 % a 800 %; clique duplo alterna entre
-  caber na janela e 100 % no ponto clicado.
-- **Navegação:** setas laterais (Foto anterior / Próxima foto) percorrem as fotos da conversa e
-  somem nas pontas.
-- **Teclado:** Esc fecha, ← → trocam de foto, Ctrl + + / Ctrl + − dão zoom, Ctrl + 0 volta a
-  caber na janela e Ctrl + S salva. O foco começa em Fechar e volta ao campo de mensagem.
+- **Background:** `CarrierScrim`, opaque and dark in both modes, because photos are best judged
+  against a dark background. Text and icons in `CarrierOnScrim`. In high contrast, the system
+  colours.
+- **Top bar:** on the left, the sender ("Você" — *You* — or the contact's name) and the position
+  (`3 de 4` — *3 of 4*), with the date, dimensions and size below
+  (`08/12 20:27 · 1280 × 800 · 18,8 KB`). On the right, icon-only buttons with tooltips: Zoom out,
+  the percentage, Zoom in, Save as… and Close.
+- **Image:** opens fitted to the window, never above 100 % (small photos are not blurred).
+  Ctrl + mouse wheel, pinch and the buttons zoom from 10 % to 800 %; a double-click toggles between
+  fit-to-window and 100 % at the clicked point.
+- **Navigation:** side arrows (Previous photo / Next photo) step through the conversation's photos
+  and disappear at either end.
+- **Keyboard:** Esc closes, ← → change photo, Ctrl + + / Ctrl + − zoom, Ctrl + 0 returns to
+  fit-to-window and Ctrl + S saves. Focus starts on Close and returns to the message field.

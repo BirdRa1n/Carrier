@@ -1,362 +1,366 @@
-# Protocolo Carrier — v0 (rascunho)
+# Carrier Protocol — v0 (draft)
 
-> **Estado:** rascunho v0. Ainda pode mudar sem compatibilidade. Toda mudança neste arquivo
-> precisa atualizar também `protocol/test-vectors/` e o histórico no fim do documento.
+> **Status:** v0 draft. It may still change without backward compatibility. Every change to this
+> file must also update `protocol/test-vectors/` and the history table at the end of this document.
 >
-> Este documento é a **fonte da verdade**. O firmware (C++) e cada app nativo
-> (C#, Kotlin, Swift) implementam exatamente o que está aqui.
+> This document is the **source of truth**. The firmware (C++) and every native app
+> (C#, Kotlin, Swift) implement exactly what is written here.
 
-## 1. Visão geral
+## 1. Overview
 
 ```
-[App Windows/Android/iOS] ⇄ link do host ⇄ [Dispositivo LoRa] ~~ rádio LoRa (mesh) ~~ [Dispositivo] ⇄ [App]
-         (serial USB ou BLE)                (ESP32/ESP8266 + Ra-01)
+[Windows/Android/iOS app] ⇄ host link ⇄ [LoRa device] ~~ LoRa radio (mesh) ~~ [Device] ⇄ [App]
+          (USB serial or BLE)          (ESP32/ESP8266 + Ra-01)
 ```
 
-São duas camadas independentes:
+The protocol has independent layers:
 
-| Camada | Entre | Seção |
+| Layer | Between | Section |
 |---|---|---|
-| **Link do host** | App ⇄ dispositivo | §3 |
-| **Pacote de rádio** | Dispositivo ⇄ dispositivo (pela mesh) | §4 |
-| **Conteúdo cifrado** | App ⇄ app (de ponta a ponta) | §5 |
+| **Host link** | App ⇄ device | §3 |
+| **Radio packet** | Device ⇄ device (across the mesh) | §4 |
+| **Encrypted content** | App ⇄ app (end to end) | §5 |
 
-Princípio central: **o dispositivo nunca tem chaves e nunca decifra nada.** Ele só lê o
-cabeçalho em claro do pacote de rádio para rotear. Toda a criptografia acontece nos apps.
+Core principle: **the device never holds keys and never decrypts anything.** It only reads the
+cleartext header of a radio packet in order to route it. All cryptography happens in the apps.
 
-## 2. Convenções
+## 2. Conventions
 
-- Inteiros multibyte em **little-endian**.
-- `u8/u16/u32` = sem sinal; `i8/i16` = com sinal.
-- Endereços têm 4 bytes (`u32`). Na interface, aparecem em hexadecimal maiúsculo (`A3F2091C`);
-  a forma curta (`A3F2`) é só visual.
-- Tamanho máximo de um pacote de rádio: **255 bytes** (limite do SX127x).
+- Multi-byte integers are **little-endian**.
+- `u8/u16/u32` = unsigned; `i8/i16` = signed.
+- Addresses are 4 bytes (`u32`). In the UI they are shown in uppercase hexadecimal (`A3F2091C`);
+  the short form (`A3F2`) is for display only.
+- Maximum radio packet size: **255 bytes** (the SX127x limit).
 
-## 3. Link do host (app ⇄ dispositivo)
+## 3. Host link (app ⇄ device)
 
-### 3.1 Transporte
+### 3.1 Transport
 
-| Transporte | Placas | Detalhes |
+| Transport | Boards | Details |
 |---|---|---|
-| Serial USB | ESP32 e ESP8266 | 115200 baud, 8N1 |
-| Bluetooth clássico SPP | — | Reservado. No Windows aparece como porta COM; usa o mesmo enquadramento serial |
-| BLE | Só ESP32 (o ESP8266 não tem Bluetooth) | Serviço GATT abaixo |
+| USB serial | ESP32 and ESP8266 | 115200 baud, 8N1 |
+| Classic Bluetooth SPP | — | Reserved. On Windows it shows up as a COM port; it uses the same serial framing |
+| BLE | ESP32 only (the ESP8266 has no Bluetooth) | GATT service below |
 
 **BLE (GATT):**
 
 | Item | UUID |
 |---|---|
-| Serviço Carrier | `264f7996-024e-435b-8627-302907c86e2a` |
-| RX (app escreve, *write without response*) | `cf05f6f3-8890-4985-b400-c980ed9f8ffb` |
-| TX (dispositivo notifica) | `32ca8eb7-5f9c-4e0f-bd21-2814293b4520` |
+| Carrier service | `264f7996-024e-435b-8627-302907c86e2a` |
+| RX (app writes, *write without response*) | `cf05f6f3-8890-4985-b400-c980ed9f8ffb` |
+| TX (device notifies) | `32ca8eb7-5f9c-4e0f-bd21-2814293b4520` |
 
-Pelo BLE trafegam os mesmos bytes do serial (quadros COBS terminados em `0x00`). Um quadro pode
-chegar dividido em várias escritas ou notificações: o receptor junta os bytes até achar o `0x00`.
+BLE carries the same bytes as the serial link (COBS frames terminated by `0x00`). A frame may
+arrive split across several writes or notifications: the receiver accumulates bytes until it
+sees the `0x00`.
 
-### 3.2 Enquadramento
+### 3.2 Framing
 
-Cada quadro é codificado em **COBS** e terminado com o byte `0x00`. Depois de decodificado:
+Each frame is **COBS**-encoded and terminated by the byte `0x00`. Once decoded:
 
-| Offset | Tamanho | Campo |
+| Offset | Size | Field |
 |---|---|---|
-| 0 | 1 | `cmd`: código do comando ou evento |
-| 1 | 1 | `seq`: número de sequência escolhido pelo app; a resposta repete o mesmo `seq`. Eventos espontâneos usam `seq = 0` |
+| 0 | 1 | `cmd`: command or event code |
+| 1 | 1 | `seq`: sequence number chosen by the app; the response echoes the same `seq`. Spontaneous events use `seq = 0` |
 | 2 | n | `payload` |
-| 2+n | 2 | `crc`: CRC-16/CCITT-FALSE (poly `0x1021`, init `0xFFFF`, sem reflexão, xorout `0x0000`) sobre `cmd..payload`, em little-endian |
+| 2+n | 2 | `crc`: CRC-16/CCITT-FALSE (poly `0x1021`, init `0xFFFF`, no reflection, xorout `0x0000`) over `cmd..payload`, little-endian |
 
-Quadro decodificado com no máximo **320 bytes**. Quadro com CRC inválido é descartado, e o
-dispositivo responde `ERROR` com o código `1`.
+A decoded frame is at most **320 bytes**. A frame with an invalid CRC is discarded, and the
+device replies with `ERROR` code `1`.
 
-### 3.3 Comandos e respostas
+### 3.3 Commands and responses
 
-App → dispositivo usa `0x01–0x3F`. A resposta usa `cmd | 0x80` com o mesmo `seq`.
+App → device uses `0x01–0x3F`. The response uses `cmd | 0x80` with the same `seq`.
 
-| Cmd | Nome | Payload do app | Resposta | Payload da resposta |
+| Cmd | Name | App payload | Response | Response payload |
 |---|---|---|---|---|
-| `0x01` | HELLO | `proto_version u8` | `0x81` INFO | `proto_version u8`, `hw u8` (1 = ESP32, 2 = ESP8266), `node_id u32`, `caps u8` (bit0 = BLE, bit1 = repetidor), `max_packet u8`, `fw_version` (u8 com o tamanho + UTF-8) |
+| `0x01` | HELLO | `proto_version u8` | `0x81` INFO | `proto_version u8`, `hw u8` (1 = ESP32, 2 = ESP8266), `node_id u32`, `caps u8` (bit0 = BLE, bit1 = relay), `max_packet u8`, `fw_version` (u8 length + UTF-8) |
 | `0x02` | SET_ADDRESSES | `count u8`, `count × u32` | `0x82` OK | `status u8` |
-| `0x03` | SET_RADIO | struct `RadioConfig` (§3.5) | `0x83` OK | `status u8` |
+| `0x03` | SET_RADIO | `RadioConfig` struct (§3.5) | `0x83` OK | `status u8` |
 | `0x04` | GET_RADIO | — | `0x84` RADIO | `RadioConfig` |
-| `0x05` | TX | pacote de rádio completo (§4), ≤ 255 bytes | `0x85` TX_RESULT | `status u8`, `airtime_ms u16`. Enviada **depois** da transmissão |
+| `0x05` | TX | complete radio packet (§4), ≤ 255 bytes | `0x85` TX_RESULT | `status u8`, `airtime_ms u16`. Sent **after** the transmission |
 | `0x06` | GET_STATS | — | `0x86` STATS | `uptime_s u32`, `rx u32`, `tx u32`, `relayed u32`, `dup_dropped u32`, `airtime_ms_1h u32` |
 | `0x07` | SET_RELAY | `enabled u8` | `0x87` OK | `status u8` |
 | `0x08` | GET_NEIGHBORS | — | `0x88` NEIGHBORS | `count u8`, `count ×` {`node_id u32`, `rssi i16`, `snr_q i8`, `last_seen_s u16`} |
 
-`SET_ADDRESSES` diz ao dispositivo quais endereços pertencem ao app conectado. Os pacotes
-destinados a esses endereços são entregues ao app. A lista é perdida quando o app desconecta.
+`SET_ADDRESSES` tells the device which addresses belong to the connected app. Packets addressed
+to them are delivered to the app. The list is lost when the app disconnects.
 
-- O **1º endereço** é sempre o **endereço do próprio usuário**. Um pacote para ele é entregue e
-  **não** é retransmitido.
-- Os **demais** são **endereços de grupo**. Um pacote para eles é entregue **e** retransmitido,
-  porque outros membros podem estar adiante.
-- `count = 0` limpa a lista.
+- The **1st address** is always the **user's own address**. A packet for it is delivered and
+  **not** relayed.
+- The **others** are **group addresses**. A packet for one of them is delivered **and** relayed,
+  because other members may be further along.
+- `count = 0` clears the list.
 
-### 3.4 Eventos espontâneos (dispositivo → app, `seq = 0`)
+### 3.4 Spontaneous events (device → app, `seq = 0`)
 
-| Cmd | Nome | Payload |
+| Cmd | Name | Payload |
 |---|---|---|
-| `0xA0` | RX | `rssi i16` (dBm), `snr_q i8` (SNR × 4), pacote de rádio completo |
-| `0xA1` | LOG | `level u8` (0 = debug, 1 = info, 2 = aviso, 3 = erro), texto UTF-8 |
+| `0xA0` | RX | `rssi i16` (dBm), `snr_q i8` (SNR × 4), complete radio packet |
+| `0xA1` | LOG | `level u8` (0 = debug, 1 = info, 2 = warning, 3 = error), UTF-8 text |
 | `0xBF` | ERROR | `code u8`, `ref_seq u8` |
 
-Códigos de `status` e de `ERROR`: `0` ok, `1` CRC inválido, `2` comando desconhecido,
-`3` parâmetro inválido, `4` fila cheia, `5` limite de tempo de ar atingido, `6` falha no rádio.
+`status` and `ERROR` codes: `0` ok, `1` invalid CRC, `2` unknown command,
+`3` invalid parameter, `4` queue full, `5` airtime limit reached, `6` radio failure.
 
 ### 3.5 `RadioConfig`
 
-| Campo | Tipo | Padrão v0 |
+| Field | Type | v0 default |
 |---|---|---|
-| `freq_hz` | u32 | 433000000 *(conferir as regras da Anatel)* |
+| `freq_hz` | u32 | 433000000 *(check Anatel regulations)* |
 | `bw_hz` | u32 | 125000 |
 | `sf` | u8 | 9 (7–12) |
-| `cr` | u8 | 5 (4/5; vai de 5 a 8) |
+| `cr` | u8 | 5 (4/5; ranges from 5 to 8) |
 | `tx_power_dbm` | i8 | 14 |
-| `sync_word` | u8 | `0x12` (rede privada) |
+| `sync_word` | u8 | `0x12` (private network) |
 | `preamble` | u16 | 8 |
 
-Todos os nós de uma mesh precisam usar a mesma `RadioConfig`.
+All nodes in a mesh must use the same `RadioConfig`.
 
-## 4. Pacote de rádio (dispositivo ⇄ dispositivo)
+## 4. Radio packet (device ⇄ device)
 
-### 4.1 Cabeçalho (sempre em claro, 15 bytes)
+### 4.1 Header (always in cleartext, 15 bytes)
 
-| Offset | Tamanho | Campo |
+| Offset | Size | Field |
 |---|---|---|
-| 0 | 1 | `ver_type`: nibble alto = versão (`0`); nibble baixo = tipo (§4.2) |
-| 1 | 1 | `flags`: bit0 `ACK_REQ`, bit1 `FRAG`, bit2 `ENCRYPTED`, bits 3–7 reservados (0) |
-| 2 | 1 | `ttl_hops`: nibble alto = TTL restante; nibble baixo = saltos já feitos |
-| 3 | 4 | `src`: endereço de origem (usuário) |
-| 7 | 4 | `dst`: endereço de destino (usuário ou grupo); `0xFFFFFFFF` = broadcast |
-| 11 | 4 | `msg_id`: contador crescente do remetente (§5.4) |
+| 0 | 1 | `ver_type`: high nibble = version (`0`); low nibble = type (§4.2) |
+| 1 | 1 | `flags`: bit0 `ACK_REQ`, bit1 `FRAG`, bit2 `ENCRYPTED`, bits 3–7 reserved (0) |
+| 2 | 1 | `ttl_hops`: high nibble = remaining TTL; low nibble = hops taken so far |
+| 3 | 4 | `src`: source address (user) |
+| 7 | 4 | `dst`: destination address (user or group); `0xFFFFFFFF` = broadcast |
+| 11 | 4 | `msg_id`: the sender's increasing counter (§5.4) |
 
-Se `FRAG` estiver ligado, logo depois do cabeçalho vêm `frag_idx u8` (começa em 0) e
-`frag_count u8` (1–255). Em seguida vem o corpo.
+If `FRAG` is set, the header is immediately followed by `frag_idx u8` (starting at 0) and
+`frag_count u8` (1–255). The body comes next.
 
-**Só os repetidores alteram o `ttl_hops`.** Nenhum outro byte do pacote muda no caminho.
+**Only relays change `ttl_hops`.** No other byte of the packet changes along the way.
 
-### 4.2 Tipos
+### 4.2 Types
 
-| Tipo | Nome | Corpo |
+| Type | Name | Body |
 |---|---|---|
-| `0x1` | DATA | Cifrado (§5). Mensagem de texto, imagem etc. |
-| `0x2` | ACK | Cifrado (§5). Confirmação de ponta a ponta |
-| `0x3` | BEACON | Em claro: `node_id u32`, `caps u8`, `count u8`, `count × u32` com os endereços atendidos |
-| `0x4` | STREAM | Cifrado (§5). Um símbolo de uma imagem em camadas (§5.7) |
-| `0x5–0xF` | — | Reservados |
+| `0x1` | DATA | Encrypted (§5). Text message, image, etc. |
+| `0x2` | ACK | Encrypted (§5). End-to-end acknowledgement |
+| `0x3` | BEACON | Cleartext: `node_id u32`, `caps u8`, `count u8`, `count × u32` with the addresses served |
+| `0x4` | STREAM | Encrypted (§5). One symbol of a layered image (§5.7) |
+| `0x5–0xF` | — | Reserved |
 
-### 4.3 Regras do repetidor (firmware)
+### 4.3 Relay rules (firmware)
 
-1. Descartar se a versão ≠ 0 ou se o pacote for menor que o cabeçalho.
-2. **Deduplicar** pela chave `(src, msg_id, tipo, frag_idx)`, com cache de ao menos 128 entradas e
-   validade de 10 min. Pacote repetido conta em `dup_dropped` e é descartado, com uma exceção: se
-   o `dst` for o endereço do usuário conectado (o 1º de `SET_ADDRESSES`, §3.3), a cópia repetida é
-   **entregue ao app de novo** (e nunca retransmitida). Assim o app do destino vê o reenvio de um
-   remetente cujo ACK se perdeu e pode confirmar outra vez (§5.6). A cópia entregue não conta em
-   `dup_dropped`.
-3. **Entregar ao app** (evento `RX`) se o `dst` estiver nos endereços do app, se for broadcast
-   ou se o tipo for BEACON.
-4. **Retransmitir** se o repetidor estiver ligado, o TTL for maior que 0 e o `dst` não for o
-   endereço do usuário conectado (o 1º endereço de `SET_ADDRESSES`, §3.3): TTL − 1, saltos + 1, e transmissão depois
-   de um atraso aleatório. No v0, o atraso fica entre 50 e 500 ms; quanto mais fraco o sinal
-   recebido, menor o atraso, para que os nós mais distantes repassem primeiro.
-5. Respeitar o limite de tempo de ar. Se não couber, descartar e registrar. No v0, o limite é
-   uma **constante de build**, com padrão de 10% (360 s por hora móvel). Um comando para
-   configurá-lo fica para uma versão futura.
-6. Enviar um BEACON a cada 15 min, com variação aleatória de ±2 min. No BEACON do próprio nó,
-   `src = node_id`, `dst = 0xFFFFFFFF` e `msg_id` vem de um contador do nó. Um BEACON não pede ACK
-   e não é cifrado.
+1. Discard if the version ≠ 0 or if the packet is shorter than the header.
+2. **Deduplicate** on the key `(src, msg_id, type, frag_idx)`, with a cache of at least 128 entries
+   and a 10-minute lifetime. A duplicate packet counts towards `dup_dropped` and is discarded, with
+   one exception: if `dst` is the connected user's address (the 1st one in `SET_ADDRESSES`, §3.3),
+   the duplicate is **delivered to the app again** (and never relayed). This lets the destination
+   app see a retransmission from a sender whose ACK was lost, and acknowledge it again (§5.6). The
+   delivered copy does not count towards `dup_dropped`.
+3. **Deliver to the app** (`RX` event) if `dst` is one of the app's addresses, if it is broadcast,
+   or if the type is BEACON.
+4. **Relay** if relaying is enabled, the TTL is greater than 0, and `dst` is not the connected
+   user's address (the 1st address in `SET_ADDRESSES`, §3.3): TTL − 1, hops + 1, then transmit
+   after a random delay. In v0 the delay is between 50 and 500 ms; the weaker the received signal,
+   the shorter the delay, so that the most distant nodes forward first.
+5. Respect the airtime limit. If the packet does not fit, discard it and log it. In v0 the limit is
+   a **build-time constant**, defaulting to 10% (360 s per rolling hour). A command to configure it
+   is left for a future version.
+6. Send a BEACON every 15 min, with ±2 min of random jitter. In the node's own BEACON,
+   `src = node_id`, `dst = 0xFFFFFFFF` and `msg_id` comes from a node counter. A BEACON does not
+   request an ACK and is not encrypted.
 
-O TTL padrão usado pelos apps é **3**, e o máximo é 15.
+The default TTL used by the apps is **3**, and the maximum is 15.
 
-## 5. Conteúdo cifrado (app ⇄ app)
+## 5. Encrypted content (app ⇄ app)
 
-### 5.1 Identidade
+### 5.1 Identity
 
-- Cada usuário gera um par **Ed25519** (assinatura) e um par **X25519** (troca de chaves).
-- **Endereço do usuário** = os 4 primeiros bytes de `SHA-256("carrier/v0/addr" || ed25519_pub || x25519_pub)`,
-  lidos como `u32` little-endian.
-- As chaves privadas nunca saem do app e ficam no armazenamento seguro do sistema (§ SECURITY).
+- Each user generates an **Ed25519** key pair (signing) and an **X25519** key pair (key exchange).
+- **User address** = the first 4 bytes of `SHA-256("carrier/v0/addr" || ed25519_pub || x25519_pub)`,
+  read as a little-endian `u32`.
+- Private keys never leave the app and are kept in the operating system's secure storage
+  (see `docs/SECURITY.md`).
 
-### 5.2 Troca de contato
+### 5.2 Contact exchange
 
-Fora do rádio: por QR code, ou por texto `carrier:v0:<base32(ed25519_pub || x25519_pub)>`.
-O base32 é o da RFC 4648 (alfabeto `A–Z2–7`), escrito em maiúsculas e **sem** `=` de
-preenchimento (103 caracteres). Quem lê aceita minúsculas e ignora espaços e quebras de linha.
-O **número de segurança** é calculado assim:
+Out of band: by QR code, or as the text `carrier:v0:<base32(ed25519_pub || x25519_pub)>`.
+The base32 is RFC 4648 (alphabet `A–Z2–7`), written in uppercase and **without** `=` padding
+(103 characters). Readers accept lowercase and ignore spaces and line breaks.
+The **safety number** is computed as follows:
 
-1. Monte, para cada pessoa, `ed25519_pub || x25519_pub`, e junte os dois em ordem lexicográfica.
-2. Calcule `SHA-512("carrier/v0/safety" || juntos)` e pegue os primeiros 40 bytes.
-3. Divida em 8 blocos de 5 bytes. Cada bloco, lido como inteiro big-endian, `mod 100000`, vira
-   um grupo de 5 dígitos.
-4. Resultado: 8 grupos de 5 dígitos, igual nos dois aparelhos.
+1. For each person, build `ed25519_pub || x25519_pub`, and concatenate the two in lexicographic order.
+2. Compute `SHA-512("carrier/v0/safety" || concatenated)` and take the first 40 bytes.
+3. Split them into 8 blocks of 5 bytes. Each block, read as a big-endian integer, `mod 100000`,
+   becomes a group of 5 digits.
+4. Result: 8 groups of 5 digits, identical on both devices.
 
-### 5.3 Chave da conversa
+### 5.3 Conversation key
 
-- **Conversa direta:** `k = HKDF-SHA256(ikm = X25519(meu_priv, pub_dele), salt = SHA-256(pubA || pubB), info = "carrier/v0/dm", L = 32)`,
-  em que `pubA` e `pubB` são as chaves X25519 em ordem lexicográfica.
-- **Grupo:** uma chave aleatória de 32 bytes, distribuída por mensagens diretas cifradas. O
-  endereço do grupo é formado pelos 4 primeiros bytes de `SHA-256("carrier/v0/group" || group_key_id)`.
+- **Direct conversation:** `k = HKDF-SHA256(ikm = X25519(my_priv, their_pub), salt = SHA-256(pubA || pubB), info = "carrier/v0/dm", L = 32)`,
+  where `pubA` and `pubB` are the X25519 keys in lexicographic order.
+- **Group:** a random 32-byte key, distributed through encrypted direct messages. The group
+  address is the first 4 bytes of `SHA-256("carrier/v0/group" || group_key_id)`.
 
-### 5.4 Cifra
+### 5.4 Cipher
 
-- **AEAD:** ChaCha20-Poly1305 (IETF), com tag de 16 bytes.
-- **Nonce (12 bytes):** `src u32 || msg_id u32 || frag_idx u8 || tipo u8 || 0x00 0x00`.
-  O app mantém `msg_id` como um **contador por identidade, salvo em disco**, que nunca se repete.
-  Todos os fragmentos de uma mensagem compartilham o mesmo `msg_id`.
-- **AAD:** o cabeçalho (§4.1), mais `frag_idx` e `frag_count` se houver, **com o byte
-  `ttl_hops` zerado**, já que os repetidores o alteram.
-- Corpo no ar = `ciphertext || tag`.
+- **AEAD:** ChaCha20-Poly1305 (IETF), with a 16-byte tag.
+- **Nonce (12 bytes):** `src u32 || msg_id u32 || frag_idx u8 || type u8 || 0x00 0x00`.
+  The app keeps `msg_id` as a **per-identity counter, persisted to disk**, that never repeats.
+  All fragments of a message share the same `msg_id`.
+- **AAD:** the header (§4.1), plus `frag_idx` and `frag_count` when present, **with the
+  `ttl_hops` byte set to zero**, since relays change it.
+- Body on air = `ciphertext || tag`.
 
-Espaço útil por pacote: 255 − 15 (cabeçalho) − 16 (tag) = **224 bytes**, ou **222 bytes** com fragmentação.
+Usable space per packet: 255 − 15 (header) − 16 (tag) = **224 bytes**, or **222 bytes** with fragmentation.
 
-**Montagem dos pacotes de um DATA:** se o conteúdo decifrado (§5.5) couber em 224 bytes, vai num
-pacote só, com `flags = ACK_REQ | ENCRYPTED` e sem os campos de fragmento. Caso contrário, é cortado
-em pedaços de 222 bytes (o último pode ser menor), com `flags = ACK_REQ | FRAG | ENCRYPTED` e
-`frag_count = ceil(tamanho / 222)`.
+**Building the packets of a DATA message:** if the decrypted content (§5.5) fits in 224 bytes, it
+goes in a single packet, with `flags = ACK_REQ | ENCRYPTED` and no fragment fields. Otherwise it is
+cut into 222-byte pieces (the last one may be shorter), with `flags = ACK_REQ | FRAG | ENCRYPTED`
+and `frag_count = ceil(length / 222)`.
 
-Pacotes STREAM (§5.7) também usam `FRAG`, mas com outro sentido: o par `frag_idx`/`frag_count`
-numera os pacotes de uma **rajada**, e cada rajada tem um `msg_id` próprio. Assim o nonce nunca se
-repete e a deduplicação do §4.3 funciona sem mudar o firmware.
+STREAM packets (§5.7) also use `FRAG`, but with a different meaning: the `frag_idx`/`frag_count`
+pair numbers the packets of a **burst**, and each burst has its own `msg_id`. This way the nonce
+never repeats and the deduplication in §4.3 works without any firmware change.
 
-### 5.5 Conteúdo decifrado de um DATA
+### 5.5 Decrypted content of a DATA message
 
-Os fragmentos são decifrados um a um e concatenados em ordem. O resultado é:
+Fragments are decrypted one by one and concatenated in order. The result is:
 
-| Campo | Tipo |
+| Field | Type |
 |---|---|
-| `content_type` | u8: `0x01` texto, `0x02` imagem, `0x03` convite de grupo, `0x04` recibo de leitura |
-| dados | depende do tipo |
+| `content_type` | u8: `0x01` text, `0x02` image, `0x03` group invite, `0x04` read receipt |
+| data | depends on the type |
 
-- **Texto:** UTF-8.
-- **Imagem:** `mime u8` (1 = JPEG, 2 = WebP, 3 = AVIF), `width u16`, `height u16` e os bytes do arquivo da
-  imagem, até o fim do conteúdo.
-  - `width` e `height` são as dimensões em pixels da imagem enviada, de 1 a 4096. O destino
-    descarta a mensagem se forem 0 ou maiores que 4096, ou se o `mime` for desconhecido.
-  - No v0, o remetente **envia JPEG** (baseline). Todo app precisa saber exibir JPEG; WebP é
-    opcional na recepção.
-  - O remetente **reduz a imagem antes do envio**: alvo de até 3 KB (cerca de 14 pacotes) e lado
-    maior de no máximo 192 px. O conteúdo inteiro cabe em 255 fragmentos (56.610 bytes), mas
-    imagens grandes custam minutos de tempo de ar; o app deve mostrar o custo antes de enviar.
-  - Fotos maiores que isso vão em camadas por STREAM (§5.7), em **AVIF** (`mime = 3`). Quem
-    implementa o §5.7 precisa saber exibir AVIF.
-  - A imagem é **recodificada** a partir dos pixels, sem metadados (EXIF, GPS, nome do arquivo).
+- **Text:** UTF-8.
+- **Image:** `mime u8` (1 = JPEG, 2 = WebP, 3 = AVIF), `width u16`, `height u16`, and the bytes of
+  the image file, up to the end of the content.
+  - `width` and `height` are the pixel dimensions of the image as sent, from 1 to 4096. The
+    destination discards the message if they are 0 or greater than 4096, or if `mime` is unknown.
+  - In v0 the sender **sends JPEG** (baseline). Every app must be able to display JPEG; WebP is
+    optional on the receiving side.
+  - The sender **shrinks the image before sending**: a target of at most 3 KB (about 14 packets)
+    and a longest side of at most 192 px. The whole content fits in 255 fragments (56,610 bytes),
+    but large images cost minutes of airtime; the app should show the cost before sending.
+  - Photos larger than that are sent in layers over STREAM (§5.7), as **AVIF** (`mime = 3`).
+    Anyone implementing §5.7 must be able to display AVIF.
+  - The image is **re-encoded** from its pixels, with no metadata (EXIF, GPS, file name).
 
 ### 5.6 ACK
 
-Conteúdo decifrado: `acked_msg_id u32`, `status u8` (0 = completo, 1 = faltam fragmentos,
-2 = pedido de símbolos de um STREAM, §5.7), e, se `status = 1`, um bitmap de `ceil(frag_count / 8)` bytes com os fragmentos recebidos: o fragmento `i`
-é o bit `1 << (i % 8)` do byte `i / 8`.
+Decrypted content: `acked_msg_id u32`, `status u8` (0 = complete, 1 = fragments missing,
+2 = request for STREAM symbols, §5.7), and, if `status = 1`, a bitmap of `ceil(frag_count / 8)`
+bytes with the fragments received: fragment `i` is bit `1 << (i % 8)` of byte `i / 8`.
 
-**Cabeçalho do ACK:** tipo `ACK`, `flags = ENCRYPTED` (sem `ACK_REQ` nem `FRAG`), `src` = quem
-confirma, `dst` = quem mandou o DATA e `msg_id` tirado do **contador de quem confirma** (§5.4). É
-cifrado com a mesma chave da conversa.
+**ACK header:** type `ACK`, `flags = ENCRYPTED` (no `ACK_REQ` and no `FRAG`), `src` = the
+acknowledger, `dst` = the sender of the DATA, and `msg_id` taken from the **acknowledger's
+counter** (§5.4). It is encrypted with the same conversation key.
 
-**Quando confirmar:**
+**When to acknowledge:**
 
-- ao completar a mensagem, um ACK com `status = 0`;
-- se a mensagem já estava completa (o remetente repetiu porque o ACK se perdeu), outro ACK com
-  `status = 0`. O app recebe cada cópia que chega pela mesh (§4.3, regra 2), então manda **no
-  máximo um ACK repetido por mensagem a cada tempo de ar de um pacote de 255 bytes + 1 s**;
-- se chegou parte dos fragmentos e o canal ficou em silêncio por um tempo (o Windows usa
-  2 × tempo de ar de um pacote de 255 bytes + 2 s), um ACK com `status = 1` e o bitmap.
+- when the message is complete, one ACK with `status = 0`;
+- if the message was already complete (the sender repeated it because the ACK was lost), another
+  ACK with `status = 0`. The app receives every copy that arrives through the mesh (§4.3, rule 2),
+  so it sends **at most one repeated ACK per message per airtime of a 255-byte packet + 1 s**;
+- if only some of the fragments arrived and the channel has been silent for a while (Windows uses
+  2 × the airtime of a 255-byte packet + 2 s), one ACK with `status = 1` and the bitmap.
 
-O remetente reenvia só os fragmentos ausentes. O tempo de espera pelo ACK é proporcional ao tempo
-de ar estimado × (TTL + 1). Para grupos, ACK não é pedido no v0.
+The sender retransmits only the missing fragments. The ACK timeout is proportional to the
+estimated airtime × (TTL + 1). For groups, no ACK is requested in v0.
 
-Um app que recebe um `status` desconhecido ignora o ACK.
+An app that receives an unknown `status` ignores the ACK.
 
-### 5.7 STREAM: imagem em camadas com correção de erros
+### 5.7 STREAM: layered image with error correction
 
-Para fotos maiores que a do §5.5, o conteúdo vai em **camadas**: a camada 0 é uma prévia pequena
-que chega quase sempre, e a camada 1 é a imagem em alta resolução. Cada camada é protegida por
-um código de apagamento: o destino reconstrói a camada com **quaisquer** `K` símbolos recebidos,
-sem importar quais se perderam. Não há ACK por pacote: o remetente manda uma rajada, e o destino
-pede no fim só a **quantidade** de símbolos que ainda faltam.
+For photos larger than the one in §5.5, the content is sent in **layers**: layer 0 is a small
+preview that almost always arrives, and layer 1 is the high-resolution image. Each layer is
+protected by an erasure code: the destination rebuilds the layer from **any** `K` symbols it
+receives, regardless of which ones were lost. There is no per-packet ACK: the sender sends a
+burst, and at the end the destination asks only for the **number** of symbols still missing.
 
-**Dados de uma camada.** Cada camada é um conteúdo completo do §5.5 (`content_type = 0x02`,
-`mime`, `width`, `height` e o arquivo), com no máximo 54.570 bytes (255 × 214). O destino mostra a
-maior camada que conseguiu decodificar. Recomendação para o v0:
+**Layer data.** Each layer is a complete §5.5 content (`content_type = 0x02`, `mime`, `width`,
+`height` and the file), of at most 54,570 bytes (255 × 214). The destination shows the largest
+layer it managed to decode. Recommendation for v0:
 
-| Camada | Conteúdo | Reparo |
+| Layer | Content | Repair |
 |---|---|---|
-| 0 · prévia | AVIF de até ~2 KB, lado maior de 320 px | 50% de `K` |
-| 1 · HD | AVIF no tamanho do modo (HD 720p ≈ 17 KB, Full HD ≈ 31 KB) | 25% de `K` |
+| 0 · preview | AVIF of up to ~2 KB, longest side 320 px | 50% of `K` |
+| 1 · HD | AVIF at the size of the chosen mode (HD 720p ≈ 17 KB, Full HD ≈ 31 KB) | 25% of `K` |
 
-O app pode ajustar o reparo conforme a perda que medir no enlace. Os modos em HD não devem ser
-oferecidos em SF12, por causa do tempo de ar.
+The app may tune the repair ratio to the loss it measures on the link. HD modes should not be
+offered at SF12, because of the airtime.
 
-**Símbolos.** `T = 214` bytes. A camada é dividida em `K = ceil(layer_len / 214)` símbolos de
-origem, e o último é completado com zeros. O código é **Reed-Solomon sistemático com matriz de
-Cauchy sobre GF(2⁸)** (polinômio `x⁸ + x⁴ + x³ + x² + 1`, `0x11D`):
+**Symbols.** `T = 214` bytes. The layer is split into `K = ceil(layer_len / 214)` source symbols,
+and the last one is padded with zeros. The code is **systematic Reed-Solomon with a Cauchy matrix
+over GF(2⁸)** (polynomial `x⁸ + x⁴ + x³ + x² + 1`, `0x11D`):
 
-- o símbolo com `esi < K` é o próprio símbolo de origem `S[esi]`;
-- o símbolo de reparo com `esi = e`, em que `K ≤ e ≤ 255`, é `R[e] = Σ_{j<K} inv(e ⊕ j) · S[j]`,
-  byte a byte, com soma = XOR e produto e inverso em GF(2⁸).
+- the symbol with `esi < K` is the source symbol `S[esi]` itself;
+- the repair symbol with `esi = e`, where `K ≤ e ≤ 255`, is `R[e] = Σ_{j<K} inv(e ⊕ j) · S[j]`,
+  byte by byte, with sum = XOR and product and inverse in GF(2⁸).
 
-Como `e ≥ K > j`, o termo `e ⊕ j` nunca é zero. Qualquer conjunto de `K` símbolos distintos forma
-uma matriz inversível (Cauchy sistemática), então o destino decodifica resolvendo o sistema por
-eliminação de Gauss. Limite: `K + reparo ≤ 256` por camada.
+Since `e ≥ K > j`, the term `e ⊕ j` is never zero. Any set of `K` distinct symbols forms an
+invertible matrix (systematic Cauchy), so the destination decodes by solving the system with
+Gaussian elimination. Limit: `K + repair ≤ 256` per layer.
 
-**Pacote STREAM.** Cabeçalho (§4.1) com tipo `STREAM`, `flags = FRAG | ENCRYPTED` (sem `ACK_REQ`),
-`msg_id` novo do contador do remetente para cada rajada, `frag_idx` = posição na rajada e
-`frag_count` = tamanho da rajada (1–255). Nonce e AAD seguem o §5.4. Conteúdo decifrado, sempre
-com 222 bytes:
+**STREAM packet.** Header (§4.1) with type `STREAM`, `flags = FRAG | ENCRYPTED` (no `ACK_REQ`), a
+new `msg_id` from the sender's counter for each burst, `frag_idx` = position in the burst and
+`frag_count` = size of the burst (1–255). Nonce and AAD follow §5.4. Decrypted content, always
+222 bytes:
 
-| Campo | Tipo |
+| Field | Type |
 |---|---|
-| `stream_id` | u32: o `msg_id` da primeira rajada, que identifica a foto |
-| `layer` | u8: nibble baixo = índice da camada; nibble alto = número de camadas − 1 |
-| `esi` | u8: índice do símbolo na camada (0–255) |
-| `layer_len` | u16: tamanho em bytes dos dados da camada |
-| símbolo | 214 bytes |
+| `stream_id` | u32: the `msg_id` of the first burst, which identifies the photo |
+| `layer` | u8: low nibble = layer index; high nibble = number of layers − 1 |
+| `esi` | u8: index of the symbol within the layer (0–255) |
+| `layer_len` | u16: size in bytes of the layer data |
+| symbol | 214 bytes |
 
-Todo pacote se descreve sozinho: o destino não precisa receber um pacote específico para começar.
+Every packet is self-describing: the destination does not need to receive any particular packet
+to get started.
 
-**Envio.** A primeira rajada leva, em ordem, todos os símbolos da camada 0 (`esi` de 0 a
-`K₀ + R₀ − 1`) e depois os da camada 1. Uma rajada tem no máximo 255 pacotes; uma foto maior
-continua em outra rajada, com outro `msg_id`. Entre pacotes vale o mesmo intervalo de um DATA
-fragmentado, e o limite de tempo de ar do §4.3 continua valendo para todos os nós.
+**Sending.** The first burst carries, in order, all the symbols of layer 0 (`esi` from 0 to
+`K₀ + R₀ − 1`) and then those of layer 1. A burst has at most 255 packets; a larger photo
+continues in another burst, with another `msg_id`. Packets are spaced with the same interval as
+a fragmented DATA message, and the airtime limit of §4.3 still applies to every node.
 
-**Pedido de símbolos (NACK).** Quando o canal fica em silêncio pelo mesmo tempo da regra do
-`status = 1` (§5.6), o destino responde com um ACK com `status = 2`:
+**Symbol request (NACK).** When the channel has been silent for the same time as in the
+`status = 1` rule (§5.6), the destination replies with an ACK with `status = 2`:
 
-| Campo | Tipo |
+| Field | Type |
 |---|---|
-| `acked_msg_id` | u32: o `stream_id` |
+| `acked_msg_id` | u32: the `stream_id` |
 | `status` | u8: `2` |
-| `need` | `camadas × u8`: quantos símbolos ainda faltam em cada camada (0 = decodificada) |
+| `need` | `layers × u8`: how many symbols are still missing in each layer (0 = decoded) |
 
-O remetente responde com uma rajada nova (novo `msg_id`) que leva, para cada camada com
-`need > 0`, `need + 2` símbolos de reparo que ainda não enviou. Se os `esi` livres acabarem, ele
-recomeça do 0, e o destino ignora símbolos que já tem. Quando todas as camadas estão
-decodificadas, o destino manda um ACK com `status = 0` e `acked_msg_id = stream_id`.
+The sender answers with a new burst (new `msg_id`) carrying, for each layer with `need > 0`,
+`need + 2` repair symbols it has not sent yet. If it runs out of free `esi` values, it starts over
+from 0, and the destination ignores symbols it already has. When every layer is decoded, the
+destination sends an ACK with `status = 0` and `acked_msg_id = stream_id`.
 
-O destino só confirma ou pede símbolos **com o canal livre**: logo depois do último pacote de uma
-rajada (`frag_idx = frag_count − 1`) ou depois do silêncio da regra do `status = 1`. Ele costuma
-decodificar antes do fim da rajada, mas o remetente ainda está transmitindo e não ouve nada nesse
-meio-tempo. Cópias que chegam depois da foto completa são confirmadas de novo do mesmo jeito,
-no máximo uma vez a cada tempo de ar de um pacote de 255 bytes + 1 s.
+The destination only acknowledges or requests symbols **while the channel is clear**: right after
+the last packet of a burst (`frag_idx = frag_count − 1`) or after the silence of the `status = 1`
+rule. It usually decodes before the end of the burst, but the sender is still transmitting and
+hears nothing in the meantime. Copies that arrive after the photo is complete are acknowledged
+again in the same way, at most once per airtime of a 255-byte packet + 1 s.
 
-Se o remetente não recebe nem NACK nem ACK no tempo de espera do §5.6, ele manda uma rajada de 2
-símbolos de reparo da última camada, para provocar a resposta. Ele desiste depois de 4 tentativas
-seguidas sem resposta. A prévia já exibida continua valendo, mesmo que a camada HD não complete.
+If the sender receives neither a NACK nor an ACK within the §5.6 timeout, it sends a burst of 2
+repair symbols of the last layer, to prompt a reply. It gives up after 4 consecutive attempts with
+no reply. A preview that is already displayed remains valid even if the HD layer never completes.
 
-## 6. Questões em aberto
+## 6. Open questions
 
-- Sem *forward secrecy* no v0: a chave da conversa é estática. Avaliar um ratchet (como o Double Ratchet) no v1.
-- Os endereços em claro mostram **quem conversa com quem** para quem escuta o rádio. Avaliar endereços rotativos.
-- Colisão de endereços de 4 bytes: rara, mas possível. O app deve detectar a colisão e avisar.
-- O BEACON não é assinado no v0 e revela quem está presente na área.
-- Ainda falta confirmar a frequência e a potência permitidas pela Anatel na faixa de 433 MHz.
+- No *forward secrecy* in v0: the conversation key is static. Consider a ratchet (such as the Double Ratchet) for v1.
+- Cleartext addresses reveal **who talks to whom** to anyone listening to the radio. Consider rotating addresses.
+- 4-byte address collisions: rare, but possible. The app should detect a collision and warn the user.
+- The BEACON is not signed in v0 and reveals who is present in the area.
+- The frequency and power allowed by Anatel in the 433 MHz band are still to be confirmed.
 
-## Histórico
+## History
 
-| Versão | Data | Mudança |
+| Version | Date | Change |
 |---|---|---|
-| v0-rascunho | 2026-12-08 | Primeira versão |
-| v0-rascunho | 2026-12-08 | §3.3: 1º endereço de `SET_ADDRESSES` = usuário (não retransmite); os demais = grupos. §4.3: limite de tempo de ar como constante de build (10%); campos do BEACON do nó |
-| v0-rascunho | 2026-12-08 | §5.2: base32 da RFC 4648, maiúsculo e sem preenchimento. §5.4: quando fragmentar. §5.6: ordem dos bits do bitmap, cabeçalho do ACK e quando confirmar. §6: deduplicação × reenvio. Vetores `identity`, `dm-key`, `aead` e `fragmentation` |
-| v0-rascunho | 2026-12-08 | §4.3: cópia repetida para o endereço do usuário é entregue ao app (resolve o reenvio após ACK perdido). §5.6: limite de ACKs repetidos |
-| v0-rascunho | 2026-12-08 | §5.5: detalhes da imagem (dimensões válidas, JPEG obrigatório, alvo de 3 KB e 192 px, sem metadados). Vetor `content` |
-| v0-rascunho | 2026-12-08 | §4.2, §5.7: tipo STREAM para fotos em camadas (prévia + HD), com Reed-Solomon de Cauchy e pedido de símbolos (ACK `status = 2`). §5.5: `mime = 3` (AVIF). Vetor `stream` |
-| v0-rascunho | 2026-12-08 | §5.7: o destino confirma o STREAM só com o canal livre (fim da rajada ou silêncio), porque o remetente não ouve enquanto transmite |
+| v0-draft | 2026-12-08 | First version |
+| v0-draft | 2026-12-08 | §3.3: 1st `SET_ADDRESSES` address = user (not relayed); the others = groups. §4.3: airtime limit as a build-time constant (10%); fields of the node's BEACON |
+| v0-draft | 2026-12-08 | §5.2: RFC 4648 base32, uppercase and unpadded. §5.4: when to fragment. §5.6: bit order of the bitmap, ACK header and when to acknowledge. §6: deduplication vs. retransmission. Vectors `identity`, `dm-key`, `aead` and `fragmentation` |
+| v0-draft | 2026-12-08 | §4.3: a duplicate for the user's address is delivered to the app (fixes retransmission after a lost ACK). §5.6: limit on repeated ACKs |
+| v0-draft | 2026-12-08 | §5.5: image details (valid dimensions, mandatory JPEG, 3 KB and 192 px target, no metadata). Vector `content` |
+| v0-draft | 2026-12-08 | §4.2, §5.7: STREAM type for layered photos (preview + HD), with Cauchy Reed-Solomon and symbol requests (ACK `status = 2`). §5.5: `mime = 3` (AVIF). Vector `stream` |
+| v0-draft | 2026-12-08 | §5.7: the destination acknowledges a STREAM only while the channel is clear (end of burst or silence), because the sender cannot hear while transmitting |
+| v0-draft | 2026-12-08 | Document translated to English. No change to the protocol |

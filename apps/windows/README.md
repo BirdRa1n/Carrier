@@ -1,95 +1,101 @@
-# Carrier para Windows
+# Carrier for Windows
 
-App de mensagens do Carrier para Windows 10 (19041+) e Windows 11.
+The Carrier messaging app for Windows 10 (19041+) and Windows 11.
 
-> **Estado:** conecta ao dispositivo pela USB e troca mensagens de texto e fotos cifradas de ponta
-> a ponta com outro app pelo rádio (identidade, contatos por código, verificação do número de
-> segurança, fragmentação e ACKs, e fotos em HD por STREAM com AVIF). Ainda faltam: grupos, BLE e o banco SQLite.
+> **Status (beta):** connects to the device over USB and exchanges end-to-end encrypted text
+> messages and photos with another app over the radio (identity, contacts by code, safety number
+> verification, fragmentation and ACKs, and HD photos over STREAM with AVIF). Still missing:
+> groups, BLE and the SQLite database.
+>
+> The app's user interface is in Brazilian Portuguese (pt-BR). UI strings quoted below are shown as
+> they appear in the app, with an English gloss in *italics*.
 
 ## Stack
 
-| Item | Escolha |
+| Item | Choice |
 |---|---|
-| UI | WinUI 3 (Windows App SDK 2.7), XAML, app não empacotado |
-| Linguagem | C# / .NET 10 (TFM `net10.0-windows10.0.26100.0`, mínimo Windows 10 19041) |
+| UI | WinUI 3 (Windows App SDK 2.7), XAML, unpackaged app |
+| Language | C# / .NET 10 (TFM `net10.0-windows10.0.26100.0`, minimum Windows 10 19041) |
 | MVVM | CommunityToolkit.Mvvm |
-| Controles extras | CommunityToolkit.WinUI (SettingsControls) |
+| Extra controls | CommunityToolkit.WinUI (SettingsControls) |
 | Serial | `System.IO.Ports` |
 | BLE | `Windows.Devices.Bluetooth` (WinRT) |
-| Criptografia | NSec.Cryptography (libsodium) |
-| Banco | `Microsoft.Data.Sqlite` |
-| Chaves | DPAPI (`ProtectedData`, escopo do usuário) |
-| Testes | xUnit, com os vetores de `protocol/test-vectors/` |
+| Cryptography | NSec.Cryptography (libsodium) |
+| Database | `Microsoft.Data.Sqlite` |
+| Keys | DPAPI (`ProtectedData`, user scope) |
+| Tests | xUnit, with the vectors from `protocol/test-vectors/` |
 
-## Estrutura
+## Layout
 
-As pastas marcadas com *(planejado)* ainda não existem.
+Folders marked *(planned)* do not exist yet.
 
 ```
 apps/windows/
 ├── Carrier.sln
 ├── src/
 │   ├── Carrier.App/            WinUI 3: Views (XAML), ViewModels, Themes, App.xaml
-│   │   ├── Themes/             Fluent.xaml (Radio.xaml e Mesh.xaml: planejado)
-│   │   ├── Styles/             estilos comuns, só com tokens Carrier*
-│   │   ├── Services/           AppPaths (perfis), SettingsStore, ThemeService, DeviceService,
+│   │   ├── Themes/             Fluent.xaml (Radio.xaml and Mesh.xaml: planned)
+│   │   ├── Styles/             shared styles, using Carrier* tokens only
+│   │   ├── Services/           AppPaths (profiles), SettingsStore, ThemeService, DeviceService,
 │   │   │                       MessagingService, IdentityStore (DPAPI), MessageIdStore, ChatStore
 │   │   ├── ViewModels/         Conversations, Conversation, Message, Settings
 │   │   └── Views/              Conversations, Settings, Network, Contacts
-│   ├── Carrier.Core/           .NET puro, sem UI: protocolo, cripto, fragmentação, ACKs
+│   ├── Carrier.Core/           plain .NET, no UI: protocol, crypto, fragmentation, ACKs
 │   │   ├── Protocol/           Cobs, Crc16, HostFrame(Reader), HostPayloads, RadioHeader, PacketBudget
-│   │   ├── Link/               IByteLink, HostLinkClient (HELLO, comandos, eventos)
+│   │   ├── Link/               IByteLink, HostLinkClient (HELLO, commands, events)
 │   │   ├── Crypto/             CarrierIdentity, PublicIdentity, Base32, ConversationKey,
 │   │   │                       PacketCipher (AEAD), SafetyNumber
-│   │   └── Messaging/          Messenger (fragmenta, confirma, reenvia), Reassembler,
+│   │   └── Messaging/          Messenger (fragments, acknowledges, retransmits), Reassembler,
 │   │                           AckPayload, MessageContent
-│   ├── Carrier.Transport/      SerialPortLink, SerialPortCatalog (BleLink: planejado)
-│   └── Carrier.Storage/        (planejado) SQLite: contatos, conversas, mensagens
-│                               (por enquanto, chats.json no perfil)
+│   ├── Carrier.Transport/      SerialPortLink, SerialPortCatalog (BleLink: planned)
+│   └── Carrier.Storage/        (planned) SQLite: contacts, conversations, messages
+│                               (for now, chats.json in the profile)
 └── tests/
-    └── Carrier.Core.Tests/     roda os vetores de teste
+    └── Carrier.Core.Tests/     runs the test vectors
 ```
 
-O `Carrier.Core` não depende do Windows, para poder ser testado em qualquer máquina e servir de
-referência ao portar para Kotlin e Swift.
+`Carrier.Core` does not depend on Windows, so it can be tested on any machine and serve as the
+reference when porting to Kotlin and Swift.
 
-## Telas
+## Screens
 
-1. **Primeira execução:** criar a identidade, escolher o dispositivo (COM/BLE) e testar a conexão (`HELLO`).
-2. **Conversas:** lista à esquerda, conversa ao centro e painel "Detalhes" opcional à direita.
-3. **Adicionar contato:** QR code ou código em texto, e comparação do número de segurança.
-4. **Rede:** vizinhos, estatísticas e pacotes recebidos (atualiza a cada 10 s enquanto aberta).
+1. **First run:** create the identity, choose the device (COM/BLE) and test the connection (`HELLO`).
+2. **Conversations:** list on the left, conversation in the centre and an optional "Detalhes"
+   (*Details*) panel on the right.
+3. **Add contact:** QR code or text code, and comparison of the safety number.
+4. **Network:** neighbours, statistics and received packets (refreshes every 10 s while open).
+5. **Settings:** see [docs/design/THEMES.md](../../docs/design/THEMES.md).
 
-## Conexão com o dispositivo
+## Connecting to the device
 
-- `Configurações → Conexão USB` lista as portas COM pelo nome amigável (WMI); adaptadores
-  CH340/CP210x/FTDI aparecem primeiro. A porta escolhida é lembrada e o app tenta reconectar
-  sozinho ao abrir.
-- A conexão abre a porta a 115200 8N1 com DTR/RTS desligados e faz o `HELLO` com algumas
-  tentativas, porque o ESP pode reiniciar e soltar lixo de boot ao abrir a porta.
-- Feche monitores seriais (PlatformIO, Arduino IDE) antes: a porta COM só aceita um programa.
-5. **Configurações:** ver [docs/design/THEMES.md](../../docs/design/THEMES.md).
+- `Configurações → Conexão USB` (*Settings → USB connection*) lists the COM ports by their friendly
+  name (WMI); CH340/CP210x/FTDI adapters are listed first. The chosen port is remembered, and the app
+  tries to reconnect on its own at startup.
+- Connecting opens the port at 115200 8N1 with DTR/RTS off and sends `HELLO` with a few retries,
+  because the ESP may reset and emit boot garbage when the port is opened.
+- Close any serial monitor (PlatformIO, Arduino IDE) first: a COM port accepts only one program.
 
-## Temas: como implementar
+## Themes: how to implement them
 
-- Cada tema é um `ResourceDictionary` em `Themes/`, com `ThemeDictionaries` contendo as chaves
-  `Light`, `Dark` e `HighContrast`. O `HighContrast` aponta para as cores do sistema.
-- As views usam só `{ThemeResource CarrierXxx}` (tokens em `docs/design/THEMES.md`), nunca cores fixas.
-- **Trocar de tema:** substitua o dicionário em `Application.Resources.MergedDictionaries` e force a
-  reavaliação dos `ThemeResource`, alternando o `RequestedTheme` do elemento raiz.
-- **Modo Sistema/Claro/Escuro:** `ElementTheme.Default/Light/Dark` no elemento raiz da janela.
-- **Barra de título:** `ExtendsContentIntoTitleBar = true`. Atualize as cores dos botões do
-  `AppWindow.TitleBar` a cada troca de modo.
-- **Fundo:** `MicaBackdrop` no Fluent; cor sólida no Rádio e no Mesh.
-- **Persistência:** JSON em `%LOCALAPPDATA%\Carrier\settings.json` (o app roda sem empacotamento
-  MSIX, então `ApplicationData` não está disponível).
-- **Fontes** (Inter, JetBrains Mono, Manrope): ficam em `Themes/Fonts/` e são referenciadas por
-  `ms-appx:///Themes/Fonts/Arquivo.ttf#Nome`.
+- Each theme is a `ResourceDictionary` in `Themes/`, with `ThemeDictionaries` holding the `Light`,
+  `Dark` and `HighContrast` keys. `HighContrast` points to the system colours.
+- Views use only `{ThemeResource CarrierXxx}` (tokens in `docs/design/THEMES.md`), never
+  hard-coded colours.
+- **Switching themes:** replace the dictionary in `Application.Resources.MergedDictionaries` and
+  force the `ThemeResource`s to be re-evaluated by toggling the root element's `RequestedTheme`.
+- **System/Light/Dark mode:** `ElementTheme.Default/Light/Dark` on the window's root element.
+- **Title bar:** `ExtendsContentIntoTitleBar = true`. Update the `AppWindow.TitleBar` button colours
+  on every mode change.
+- **Background:** `MicaBackdrop` in Fluent; a solid colour in Rádio and Mesh.
+- **Persistence:** JSON in `%LOCALAPPDATA%\Carrier\settings.json` (the app runs without MSIX
+  packaging, so `ApplicationData` is not available).
+- **Fonts** (Inter, JetBrains Mono, Manrope): live in `Themes/Fonts/` and are referenced as
+  `ms-appx:///Themes/Fonts/File.ttf#Name`.
 
-## Como rodar
+## Building and running
 
-Requisitos: .NET SDK 10. O Visual Studio 2022/2026, com a carga de trabalho "Desenvolvimento
-de aplicativos do Windows", é opcional e serve para editar o XAML com Hot Reload.
+Requirements: .NET SDK 10. Visual Studio 2022/2026 with the "Windows application development"
+workload is optional, and useful for editing XAML with Hot Reload.
 
 ```powershell
 dotnet build apps/windows/Carrier.sln
@@ -103,20 +109,20 @@ dotnet test apps/windows/Carrier.sln
 dotnet run --project apps/windows/src/Carrier.App
 ```
 
-## Dados do app e perfis
+## App data and profiles
 
-Tudo fica em `%LOCALAPPDATA%\Carrier\`:
+Everything lives in `%LOCALAPPDATA%\Carrier\`:
 
-| Arquivo | Conteúdo |
+| File | Contents |
 |---|---|
-| `settings.json` | Aparência e última porta usada |
-| `identity.json` | Chaves privadas, cifradas com DPAPI (só este usuário do Windows abre) |
-| `msgid.txt` | Contador de `msg_id`, reservado em blocos de 64 antes do uso |
-| `chats.json` | Contatos e histórico de mensagens |
-| `media\` | Fotos enviadas e recebidas (JPEG; as em HD chegam em AVIF e são convertidas para exibir), com nomes aleatórios |
+| `settings.json` | Appearance and the last port used |
+| `identity.json` | Private keys, encrypted with DPAPI (only this Windows user can open them) |
+| `msgid.txt` | `msg_id` counter, reserved in blocks of 64 before use |
+| `chats.json` | Contacts and message history |
+| `media\` | Sent and received photos (JPEG; HD photos arrive as AVIF and are converted for display), with random names |
 
-Com `--profile <nome>`, o app usa `%LOCALAPPDATA%\Carrier\profiles\<nome>\` e mostra o nome
-na barra de título. Assim dá para rodar duas identidades no mesmo PC, cada uma com uma placa:
+With `--profile <name>`, the app uses `%LOCALAPPDATA%\Carrier\profiles\<name>\` and shows the name
+in the title bar. This lets you run two identities on the same PC, each with its own board:
 
 ```powershell
 dotnet run --project apps/windows/src/Carrier.App -- --profile alice
@@ -126,7 +132,8 @@ dotnet run --project apps/windows/src/Carrier.App -- --profile alice
 dotnet run --project apps/windows/src/Carrier.App -- --profile bob
 ```
 
-Em cada janela: Contatos → Criar identidade, copie o código e adicione-o na outra janela;
-depois, em Configurações, conecte cada uma a uma porta COM diferente e converse.
+In each window: Contatos → Criar identidade (*Contacts → Create identity*), copy the code and add it
+in the other window; then, in Configurações (*Settings*), connect each one to a different COM port
+and start chatting.
 
-**Apagar `identity.json` destrói a identidade:** os contatos precisarão do seu novo código.
+**Deleting `identity.json` destroys the identity:** your contacts will need your new code.

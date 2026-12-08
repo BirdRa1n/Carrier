@@ -1,46 +1,46 @@
-# Ra-01 (SX1278) no ESP32 DevKit
+# Ra-01 (SX1278) on the ESP32 DevKit
 
-Pinagem usada pelo firmware no ambiente `esp32` (`firmware/esp32/pins.h`). A placa de referência é
-o ESP32 DevKit comum (ESP-WROOM-32, 30 ou 38 pinos, `board = esp32dev` no PlatformIO). A ligação no
-WeMos D1 R1 está em [`WIRING.md`](WIRING.md).
+The pinout used by the firmware in the `esp32` environment (`firmware/esp32/pins.h`). The reference
+board is the common ESP32 DevKit (ESP-WROOM-32, 30 or 38 pins, `board = esp32dev` in PlatformIO).
+The wiring for the WeMos D1 is in [`WIRING.md`](WIRING.md).
 
-> ⚠️ Alimente o Ra-01 **só com 3,3 V**: no 5 V o módulo queima. E rosqueie a antena antes de ligar a
-> placa, porque transmitir sem antena pode danificar o rádio.
+> ⚠️ Power the Ra-01 with **3.3 V only**: at 5 V the module burns out. And screw on the antenna
+> before powering the board, because transmitting without an antenna can damage the radio.
 
-## Ligações
+## Wiring
 
-| Ra-01 | ESP32 (GPIO) | Função |
+| Ra-01 | ESP32 (GPIO) | Function |
 |---|---|---|
-| 3.3V | 3V3 | Alimentação |
-| GND | GND | Terra |
+| 3.3V | 3V3 | Power |
+| GND | GND | Ground |
 | SCK | 18 | VSPI SCK |
 | MISO | 19 | VSPI MISO |
 | MOSI | 23 | VSPI MOSI |
-| NSS | 5 | VSPI SS (seleção do chip) |
-| RST | 27 | Reset do rádio |
-| DIO0 | 26 | Interrupção (RxDone/TxDone) |
+| NSS | 5 | VSPI SS (chip select) |
+| RST | 27 | Radio reset |
+| DIO0 | 26 | Interrupt (RxDone/TxDone) |
 
-DIO1 a DIO5 podem ficar desligados.
+DIO1 to DIO5 can be left unconnected.
 
-## Por que esses pinos
+## Why these pins
 
-- **18/19/23/5** são os pinos padrão do barramento VSPI do ESP32. Com eles, o SPI funciona por
-  hardware e os exemplos da comunidade batem com esta ligação.
-- **GPIO5 (NSS)** é um pino de *strapping*. Ele tem pull-up interno e fica em nível alto no boot,
-  que é exatamente o estado de repouso do NSS. Por isso não atrapalha a inicialização.
-- **GPIO27 (RST)** e **GPIO26 (DIO0)** não têm função no boot, e o 26 aceita interrupção.
-- Pinos evitados de propósito:
-  - 0, 2, 12 e 15: *strapping* com efeito no boot;
-  - 6 a 11: ligados à flash interna;
-  - 34 a 39: só entrada, sem pull-up.
+- **18/19/23/5** are the ESP32's default VSPI bus pins. With them, SPI runs in hardware and the
+  community examples match this wiring.
+- **GPIO5 (NSS)** is a *strapping* pin. It has an internal pull-up and is high at boot, which is
+  exactly NSS's idle state, so it does not interfere with startup.
+- **GPIO27 (RST)** and **GPIO26 (DIO0)** have no boot function, and GPIO26 supports interrupts.
+- Pins avoided on purpose:
+  - 0, 2, 12 and 15: *strapping* pins that affect boot;
+  - 6 to 11: connected to the internal flash;
+  - 34 to 39: input only, no pull-up.
 
-## Mudar a pinagem
+## Changing the pinout
 
-Edite `firmware/esp32/pins.h` e recompile (`pio run -e esp32`). O SPI aceita qualquer GPIO de
-saída no ESP32, mas os pinos VSPI padrão são os mais seguros.
+Edit `firmware/esp32/pins.h` and rebuild (`pio run -e esp32`). SPI accepts any output GPIO on the
+ESP32, but the default VSPI pins are the safest.
 
-## Alimentação
+## Power
 
-O regulador de 3,3 V do DevKit aguenta o Ra-01, que consome cerca de 120 mA no pico de transmissão
-a 20 dBm, e menos nos 14 dBm padrão. Se a placa reiniciar ao transmitir, ponha um capacitor de
-100 µF entre o 3V3 e o GND, perto do módulo.
+The DevKit's 3.3 V regulator can handle the Ra-01, which draws about 120 mA at the transmit peak at
+20 dBm, and less at the default 14 dBm. If the board resets while transmitting, add a 100 µF
+capacitor between 3V3 and GND, close to the module.

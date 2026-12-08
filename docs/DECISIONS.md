@@ -1,193 +1,208 @@
-# Registro de decisões
+# Decision log
 
-Decisões de arquitetura, em ordem. Para mudar uma, adicione uma nova entrada que a substitua; não
-apague as antigas.
+Architecture decisions, in order. To change one, add a new entry that supersedes it; do not delete
+or rewrite the old ones.
 
 ---
 
-## D-001 · Apps nativos, um por plataforma
-**Data:** 2026-12-08 · **Estado:** aceita
+## D-001 · Native apps, one per platform
+**Date:** 2026-12-08 · **Status:** accepted
 
-Cada plataforma terá seu próprio app nativo: Windows em WinUI 3/C#, Android em Kotlin/Compose e
-Apple em Swift/SwiftUI.
+Each platform gets its own native app: Windows in WinUI 3/C#, Android in Kotlin/Compose and
+Apple in Swift/SwiftUI.
 
-- **Alternativas consideradas:** Tauri 2 (Rust + web) e Flutter, com uma base única.
-- **Motivo:** visual e integração nativos (BLE, armazenamento seguro, notificações).
-- **Consequência:** o protocolo, a criptografia e a fragmentação serão implementados três vezes. Isso
-  é mitigado por D-005.
+- **Alternatives considered:** Tauri 2 (Rust + web) and Flutter, with a single codebase.
+- **Reason:** native look and integration (BLE, secure storage, notifications).
+- **Consequence:** the protocol, the cryptography and the fragmentation will be implemented three
+  times. This is mitigated by D-005.
 
 ## D-002 · Windows: WinUI 3 (Windows App SDK) + C# / .NET 10
-**Data:** 2026-12-08 · **Estado:** aceita
+**Date:** 2026-12-08 · **Status:** accepted
 
-| Necessidade | Solução |
+| Need | Solution |
 |---|---|
-| Serial USB e Bluetooth SPP | `System.IO.Ports.SerialPort` (o SPP aparece como COM) |
+| USB serial and Bluetooth SPP | `System.IO.Ports.SerialPort` (SPP shows up as a COM port) |
 | BLE | `Windows.Devices.Bluetooth` (WinRT) |
-| Criptografia | NSec (libsodium) |
-| Banco local | `Microsoft.Data.Sqlite` |
-| Chaves | DPAPI / Windows Credential Manager |
+| Cryptography | NSec (libsodium) |
+| Local database | `Microsoft.Data.Sqlite` |
+| Keys | DPAPI / Windows Credential Manager |
 
-O WPF foi considerado e preterido: o WinUI 3 entrega Mica e Fluent de fábrica. Limitação aceita:
-o WinUI 3 não tem designer visual, só XAML com Hot Reload.
+WPF was considered and passed over: WinUI 3 provides Mica and Fluent out of the box. Accepted
+limitation: WinUI 3 has no visual designer, only XAML with Hot Reload.
 
-## D-003 · Visual padrão Fluent, com temas trocáveis (só Windows)
-**Data:** 2026-12-08 · **Estado:** aceita
+## D-003 · Fluent look by default, with switchable themes (Windows only)
+**Date:** 2026-12-08 · **Status:** accepted
 
-O tema padrão é o **Fluent**. Na tela de Configurações, a pessoa pode trocar para **Rádio** ou
-**Mesh**. Os três temas funcionam em modo **claro e escuro** (Sistema, Claro ou Escuro). Os
-detalhes estão em [design/THEMES.md](design/THEMES.md).
+The default theme is **Fluent**. In the Settings screen, the user can switch to **Rádio** or
+**Mesh**. All three themes work in **light and dark** mode (System, Light or Dark). The details are
+in [design/THEMES.md](design/THEMES.md).
 
-A troca de tema existe só no app Windows. Os apps mobile seguem o visual nativo de cada sistema.
+Theme switching exists only in the Windows app. The mobile apps follow each system's native look.
 
-## D-004 · O dispositivo é "modem + repetidor"; a criptografia fica no app
-**Data:** 2026-12-08 · **Estado:** aceita
+## D-004 · The device is a "modem + relay"; cryptography stays in the app
+**Date:** 2026-12-08 · **Status:** accepted
 
-O dispositivo não guarda chaves e só lê o cabeçalho em claro. A mesh roda no firmware, para
-funcionar sem app conectado. Detalhes em [ARCHITECTURE.md](ARCHITECTURE.md).
+The device stores no keys and reads only the cleartext header. The mesh runs in the firmware, so
+it works with no app connected. Details in [ARCHITECTURE.md](ARCHITECTURE.md).
 
-## D-005 · Especificação + vetores de teste como contrato entre plataformas
-**Data:** 2026-12-08 · **Estado:** aceita
+## D-005 · Specification + test vectors as the contract between platforms
+**Date:** 2026-12-08 · **Status:** accepted
 
-O `protocol/PROTOCOL.md` é a fonte da verdade, e `protocol/test-vectors/` traz os casos que todo
-app e o firmware precisam passar. Toda mudança no protocolo atualiza os dois no mesmo commit.
+`protocol/PROTOCOL.md` is the source of truth, and `protocol/test-vectors/` holds the cases that
+every app and the firmware must pass. Every protocol change updates both in the same commit.
 
-- **Alternativa adiada:** um núcleo único em Rust com bindings (UniFFI) para C#, Kotlin e Swift.
-  Reavaliar se a lógica compartilhada crescer muito.
+- **Deferred alternative:** a single Rust core with bindings (UniFFI) for C#, Kotlin and Swift.
+  Reconsider if the shared logic grows a lot.
 
-## D-006 · Criptografia: libsodium e primitivas padrão
-**Data:** 2026-12-08 · **Estado:** aceita (v0)
+## D-006 · Cryptography: libsodium and standard primitives
+**Date:** 2026-12-08 · **Status:** accepted (v0)
 
-As primitivas são X25519, Ed25519, HKDF-SHA256, ChaCha20-Poly1305 (IETF) e SHA-256/512.
-**Nenhuma criptografia própria.** As bibliotecas por plataforma são NSec (C#), Lazysodium
-(Kotlin) e CryptoKit (Swift). Limitação do v0: não há *forward secrecy*. Ver [SECURITY.md](SECURITY.md).
+The primitives are X25519, Ed25519, HKDF-SHA256, ChaCha20-Poly1305 (IETF) and SHA-256/512.
+**No home-made cryptography.** The per-platform libraries are NSec (C#), Lazysodium (Kotlin) and
+CryptoKit (Swift). v0 limitation: there is no *forward secrecy*. See [SECURITY.md](SECURITY.md).
 
 ## D-007 · Firmware: PlatformIO + Arduino + RadioLib
-**Data:** 2026-12-08 · **Estado:** aceita
+**Date:** 2026-12-08 · **Status:** accepted
 
-- O **PlatformIO** cuida do build, das várias placas num projeto só, dos testes unitários no PC
-  (`pio test -e native`), da CLI e da integração contínua. É o padrão profissional para projetos
-  com mais de uma placa.
-- No ESP32, a plataforma **pioarduino**, um fork da comunidade com o Arduino core 3.x, porque a
-  plataforma oficial do PlatformIO parou no core 2.x.
-- A **RadioLib** é mais completa e mantida que a biblioteca "LoRa" do Sandeep Mistry. Ela suporta
-  o SX127x e também os rádios mais novos (SX126x) para o futuro.
-- **Alternativa:** ESP-IDF puro. É o mais "profissional" no ESP32, mas não atende o ESP8266.
-  Reavaliar se o ESP8266 sair do projeto.
-- **Observação:** o ESP8266 não tem Bluetooth, então só faz serial. Para dispositivos novos,
-  prefira o ESP32.
+- **PlatformIO** handles the build, several boards in a single project, unit tests on the PC
+  (`pio test -e native`), the CLI and continuous integration. It is the professional standard for
+  projects with more than one board.
+- On the ESP32, the **pioarduino** platform, a community fork with Arduino core 3.x, because the
+  official PlatformIO platform stopped at core 2.x.
+- **RadioLib** is more complete and better maintained than Sandeep Mistry's "LoRa" library. It
+  supports the SX127x as well as newer radios (SX126x) for the future.
+- **Alternative:** plain ESP-IDF. It is the most "professional" option on the ESP32, but it does
+  not cover the ESP8266. Reconsider if the ESP8266 is dropped from the project.
+- **Note:** the ESP8266 has no Bluetooth, so it only does serial. For new devices, prefer the ESP32.
 
-## D-008 · Ligação app ⇄ dispositivo por serial/BLE (não por Wi-Fi)
-**Data:** 2026-12-08 · **Estado:** aceita
+## D-008 · App ⇄ device link over serial/BLE (not Wi-Fi)
+**Date:** 2026-12-08 · **Status:** accepted
 
-Substitui a ideia inicial de o ESP servir uma página web pelo Wi-Fi. Serial e BLE permitem um app
-nativo de verdade, mantêm as chaves no app e economizam energia.
+Replaces the initial idea of having the ESP serve a web page over Wi-Fi. Serial and BLE allow a
+truly native app, keep the keys in the app and save power.
 
-## D-009 · Documentação em português; código em inglês
-**Data:** 2026-12-08 · **Estado:** aceita
+## D-009 · Documentation in Portuguese; code in English
+**Date:** 2026-12-08 · **Status:** accepted · *superseded by D-017*
 
-Os documentos, comentários de alto nível e textos da interface ficam em pt-BR. Identificadores,
-nomes de arquivos de código e mensagens de commit ficam em inglês.
+Documents, high-level comments and UI text are in pt-BR. Identifiers, code file names and commit
+messages are in English.
 
-## D-010 · App Windows sem empacotamento MSIX, por enquanto
-**Data:** 2026-12-08 · **Estado:** aceita
+## D-010 · Windows app without MSIX packaging, for now
+**Date:** 2026-12-08 · **Status:** accepted
 
-O app roda como executável comum (`WindowsPackageType=None`, Windows App SDK autocontido). Isso
-permite compilar e rodar só com o .NET SDK, sem certificado nem instalação. O TFM é
-`net10.0-windows10.0.26100.0`, exigido pelo CommunityToolkit.WinUI, mas o mínimo continua sendo
-o Windows 10 19041. Reavaliar o MSIX quando houver distribuição (loja, atualização automática).
+The app runs as a plain executable (`WindowsPackageType=None`, self-contained Windows App SDK).
+This makes it possible to build and run with just the .NET SDK, with no certificate and no
+installation. The TFM is `net10.0-windows10.0.26100.0`, required by CommunityToolkit.WinUI, but
+the minimum remains Windows 10 19041. Reconsider MSIX once there is distribution (store, automatic
+updates).
 
-## D-011 · Histórico em JSON e perfis no app Windows (v0)
-**Data:** 2026-12-08 · **Estado:** aceita
+## D-011 · JSON history and profiles in the Windows app (v0)
+**Date:** 2026-12-08 · **Status:** accepted
 
-Contatos e mensagens ficam em `chats.json`, reescrito a cada mudança, até existir o
-`Carrier.Storage` com SQLite; com poucas conversas, isso basta e evita uma dependência agora. A
-identidade fica em `identity.json`, protegida com DPAPI, e não no Credential Manager, que limita o
-tamanho e complica cópias de segurança. A opção `--profile <nome>` separa os dados de cada
-instância, para testar duas identidades com duas placas no mesmo PC.
-- **Reavaliar** quando o histórico passar de alguns milhares de mensagens ou quando entrarem imagens.
+Contacts and messages are kept in `chats.json`, rewritten on every change, until `Carrier.Storage`
+with SQLite exists; with few conversations this is enough and avoids a dependency for now. The
+identity is kept in `identity.json`, protected with DPAPI, and not in Credential Manager, which
+limits the size and complicates backups. The `--profile <name>` option keeps each instance's data
+separate, to test two identities with two boards on the same PC.
+- **Reconsider** when the history grows beyond a few thousand messages or when images arrive.
 
-## D-012 · Leitura serial em thread dedicada
-**Data:** 2026-12-08 · **Estado:** aceita
+## D-012 · Serial reads on a dedicated thread
+**Date:** 2026-12-08 · **Status:** accepted
 
-`SerialStream.ReadAsync` não funciona com o driver do CH340 (cada leitura volta abortada), então o
-`SerialPortLink` lê com chamadas bloqueantes numa thread própria e entrega os bytes por um canal.
-Vale para todos os adaptadores, para ter um caminho só.
+`SerialStream.ReadAsync` does not work with the CH340 driver (every read comes back aborted), so
+`SerialPortLink` reads with blocking calls on its own thread and hands the bytes over through a
+channel. This applies to every adapter, so there is only one code path.
 
-## D-013 · Reenvio depois de ACK perdido: o dispositivo entrega cópias repetidas ao app
-**Data:** 2026-12-08 · **Estado:** aceita
+## D-013 · Retransmission after a lost ACK: the device delivers duplicates to the app
+**Date:** 2026-12-08 · **Status:** accepted
 
-Com a deduplicação do §4.3, o dispositivo do destino descartava os fragmentos reenviados quando o
-ACK se perdia. Assim, o app nunca reconfirmava e o remetente terminava com "sem confirmação".
-Agora, uma cópia repetida endereçada ao usuário conectado é entregue ao app (nunca retransmitida).
-O app já ignora cópias na exibição e limita o ACK repetido a um por mensagem a cada tempo de ar
-de um pacote de 255 bytes + 1 s.
-- **Alternativas descartadas:** um campo `retry` no cabeçalho (muda o formato do pacote e o
-  nonce) e um pedido de reconfirmação (um tipo de pacote a mais para o mesmo efeito).
-- **Custo:** cópias que chegam por vários caminhos também sobem pela serial; com mensagens de
-  até 255 bytes e poucos saltos, isso é desprezível.
+With the deduplication of §4.3, the destination device discarded retransmitted fragments when the
+ACK was lost. As a result the app never re-acknowledged, and the sender ended up with "no
+confirmation". Now a duplicate addressed to the connected user is delivered to the app (and never
+relayed). The app already ignores duplicates when displaying, and limits repeated ACKs to one per
+message per airtime of a 255-byte packet + 1 s.
+- **Rejected alternatives:** a `retry` field in the header (changes the packet format and the
+  nonce) and a re-acknowledgement request (one more packet type for the same effect).
+- **Cost:** copies that arrive over several paths also go up the serial link; with messages of up
+  to 255 bytes and few hops, this is negligible.
 
-## D-014 · Fotos: JPEG pequeno, recodificado no app e com confirmação de custo
-**Data:** 2026-12-08 · **Estado:** aceita
+## D-014 · Photos: small JPEG, re-encoded in the app, with a cost confirmation
+**Date:** 2026-12-08 · **Status:** accepted
 
-O Windows reduz a foto com o Windows Imaging Component, testando do maior para o menor: lado de
-192, 160, 128 e 96 px, com qualidade JPEG de 60% a 20%. Ele usa o primeiro resultado de até 3 KB
-(cerca de 14 pacotes, uns 18 s de rádio em SF9). O envio é sempre JPEG, porque o Windows não
-codifica WebP sem extensões e todo app consegue exibir JPEG. Antes de enviar, um diálogo mostra a
-prévia, o tamanho, os pacotes e os segundos de rádio, já que uma foto ocupa o canal de todos os nós
-por perto.
-- **Alternativas descartadas:** enviar o arquivo original (dezenas de KB, minutos de tempo de ar e
-  metadados expostos) e WebP (melhor compressão, mas sem codificador nativo no Windows).
+Windows shrinks the photo with the Windows Imaging Component, trying from largest to smallest: a
+side of 192, 160, 128 and 96 px, with JPEG quality from 60% down to 20%. It uses the first result
+of at most 3 KB (about 14 packets, around 18 s of airtime at SF9). It always sends JPEG, because
+Windows cannot encode WebP without extensions and every app can display JPEG. Before sending, a
+dialog shows the preview, the size, the packets and the seconds of airtime, since a photo occupies
+the channel of every node nearby.
+- **Rejected alternatives:** sending the original file (tens of KB, minutes of airtime and exposed
+  metadata) and WebP (better compression, but no native encoder on Windows).
 
-## D-015 · Fotos HD (proposta): AVIF, prévia garantida e camada HD com código fountain
-**Data:** 2026-12-08 · **Estado:** proposta (protótipo em `tools/image-lab`, nada no app ainda)
+## D-015 · HD photos (proposal): AVIF, a guaranteed preview and an HD layer with a fountain code
+**Date:** 2026-12-08 · **Status:** proposal (prototype in `tools/image-lab`, nothing in the app yet)
 
-O protótipo comparou JPEG, JPEG 2000, JPEG XL e AVIF com o mesmo número de bytes de cada modo e
-mediu a qualidade com o SSIMULACRA2 (média de 4 imagens):
+The prototype compared JPEG, JPEG 2000, JPEG XL and AVIF at the same number of bytes for each mode
+and measured quality with SSIMULACRA2 (average of 4 images):
 
-| Formato | Garantida (3 KB, 320 px) | HD 720p (17 KB) | Full HD (31 KB) |
+| Format | Guaranteed (3 KB, 320 px) | HD 720p (17 KB) | Full HD (31 KB) |
 |---|---|---|---|
 | JPEG | 37 | −5 | −10 |
 | JPEG 2000 | 49 | 46 | 44 |
 | JPEG XL | 46 | 51 | 49 |
 | **AVIF** | **57** | **62** | **63** |
 
-- **Formato:** AVIF (libavif com dav1d para decodificar, licenças BSD), no lugar do JPEG XL que
-  tinha sido pensado antes. Nesses tamanhos, o AVIF ganha de 11 a 13 pontos. O JPEG não serve
-  para HD.
-- **Transporte:** uma prévia de ~2 KB com 50% de símbolos de reparo vai primeiro. Depois vem a
-  camada HD como um único bloco com código fountain (RaptorQ) e 25% de reparo, sem ACK por
-  pacote. No fim, o destino pede de uma vez os símbolos que faltam (NACK), e qualquer símbolo
-  novo serve.
-  - Com 20% de perda, a prévia chega em 94% das vezes e o HD completa sem pedido em 85%.
-  - Com 30% de perda, o HD custa ~160 pacotes, contra 208 pacotes e 5 rodadas de ACK no esquema
-    de hoje.
-- **Custo da prévia:** ~10% do tempo de ar, e a nota do HD cai de 63 para 54.
-- **Alternativas descartadas:**
-  - Dividir o HD em faixas, cada uma com seu reparo: blocos pequenos precisam de mais folga, e a
-    nota caiu.
-  - Um bloco FEC sem pedido no fim: falha em 99% das vezes com 30% de perda.
-  - JPEG XL progressivo truncado: a libjxl disponível não decodifica arquivo cortado, e o AVIF
-    ganhou mesmo assim.
-- **Antes de implementar:**
-  - Repetir o teste com fotos de câmera, que comprimem pior.
-  - Definir o tipo de pacote STREAM e o NACK no `protocol/PROTOCOL.md`.
-  - Medir a perda real em rajadas nas placas.
+- **Format:** AVIF (libavif with dav1d for decoding, BSD licences), instead of the JPEG XL that had
+  been considered earlier. At these sizes AVIF wins by 11 to 13 points. JPEG is not usable for HD.
+- **Transport:** a ~2 KB preview with 50% repair symbols goes first. Then comes the HD layer as a
+  single block with a fountain code (RaptorQ) and 25% repair, with no per-packet ACK. At the end,
+  the destination asks for all the missing symbols at once (NACK), and any new symbol will do.
+  - At 20% loss, the preview arrives 94% of the time and the HD layer completes without a request
+    85% of the time.
+  - At 30% loss, the HD layer costs ~160 packets, against 208 packets and 5 ACK rounds with
+    today's scheme.
+- **Cost of the preview:** ~10% of the airtime, and the HD score drops from 63 to 54.
+- **Rejected alternatives:**
+  - Splitting the HD layer into stripes, each with its own repair: small blocks need more headroom,
+    and the score dropped.
+  - One FEC block with no request at the end: fails 99% of the time at 30% loss.
+  - Truncated progressive JPEG XL: the available libjxl cannot decode a cut file, and AVIF won
+    anyway.
+- **Before implementing:**
+  - Repeat the test with camera photos, which compress worse.
+  - Define the STREAM packet type and the NACK in `protocol/PROTOCOL.md`.
+  - Measure real burst loss on the boards.
 
-## D-016 · STREAM: Reed-Solomon de Cauchy, rajadas com `msg_id` próprio e NACK por quantidade
-**Data:** 2026-12-08 · **Estado:** aceita (especificada no `PROTOCOL.md` §5.7; ainda sem implementação)
+## D-016 · STREAM: Cauchy Reed-Solomon, bursts with their own `msg_id`, and a count-based NACK
+**Date:** 2026-12-08 · **Status:** accepted (specified in `PROTOCOL.md` §5.7; not implemented yet)
 
-Detalha o transporte da D-015.
-- **Código:** Reed-Solomon sistemático com matriz de Cauchy sobre GF(2⁸), e não RaptorQ. Com até
-  256 símbolos por camada (~54 KB), ele cabe nas fotos dos modos e é ótimo: decodifica com
-  exatamente `K` símbolos quaisquer. É simples de implementar igual em C#, Kotlin e Swift, e de
-  conferir por vetores. O RaptorQ (RFC 6330) só compensaria com blocos muito maiores, e não há
-  biblioteca madura para .NET.
-- **Rajadas:** cada rajada usa um `msg_id` novo, e os campos `frag_idx`/`frag_count` numeram os
-  pacotes dela. Assim o nonce nunca se repete, e o firmware deduplica e repassa sem mudança.
-- **NACK:** um ACK com `status = 2` e só a quantidade de símbolos que falta por camada. Como
-  qualquer símbolo novo serve, não é preciso dizer quais se perderam. Pela mesma razão, a ordem
-  de envio não importa, e o entrelaçamento proposto antes deixou de ser necessário.
-- **Alternativas descartadas:**
-  - RaptorQ: mais complexo, e sem ganho nesse tamanho.
-  - Um tipo de pacote NACK separado: o ACK já tem o campo `status`.
-  - `esi` de 16 bits: o limite de 256 símbolos por camada basta para os modos.
+Details the transport of D-015.
+- **Code:** systematic Reed-Solomon with a Cauchy matrix over GF(2⁸), not RaptorQ. With up to 256
+  symbols per layer (~54 KB), it fits the photos of every mode and is optimal: it decodes with
+  exactly `K` arbitrary symbols. It is simple to implement identically in C#, Kotlin and Swift, and
+  to check with vectors. RaptorQ (RFC 6330) would only pay off with much larger blocks, and there is
+  no mature library for .NET.
+- **Bursts:** each burst uses a new `msg_id`, and the `frag_idx`/`frag_count` fields number its
+  packets. This way the nonce never repeats, and the firmware deduplicates and forwards without
+  any change.
+- **NACK:** an ACK with `status = 2` carrying only the number of symbols still missing per layer.
+  Since any new symbol will do, there is no need to say which ones were lost. For the same reason
+  the sending order does not matter, and the interleaving proposed earlier is no longer needed.
+- **Rejected alternatives:**
+  - RaptorQ: more complex, with no gain at this size.
+  - A separate NACK packet type: the ACK already has the `status` field.
+  - A 16-bit `esi`: the limit of 256 symbols per layer is enough for the modes.
+
+## D-017 · Documentation in English; UI in Portuguese; code in English
+**Date:** 2026-12-08 · **Status:** accepted · *supersedes D-009*
+
+Carrier is a public project in beta, and English documentation reaches far more contributors and
+users. From now on:
+
+- **Documentation** (every Markdown file in the repository) is written in **English**.
+- **UI text** stays in **Brazilian Portuguese (pt-BR)**. Docs that quote a UI string keep it in
+  Portuguese, with an English gloss where it helps (for example "Verificar chave" — *Verify key*).
+- **Code, identifiers, code comments and commit messages** stay in **English**.
+
+- **Rejected alternative:** keeping both languages side by side. Two copies drift apart quickly,
+  and the protocol specification must have exactly one source of truth.
+- **Consequence:** `AGENTS.md` golden rule 7 was updated to match.

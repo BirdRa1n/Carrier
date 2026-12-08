@@ -1,70 +1,74 @@
-# AGENTS.md — instruções para agentes de IA
+# AGENTS.md — instructions for AI agents
 
-Leia este arquivo inteiro antes de mexer no repositório. Ele vale para qualquer agente (Claude
-Code, Codex, Copilot etc.). O `CLAUDE.md` apenas importa este arquivo.
+Read this whole file before touching the repository. It applies to every agent (Claude Code,
+Codex, Copilot, etc.). `CLAUDE.md` simply imports this file. Human contributors will find it a
+useful summary of the project's rules too.
 
-## O projeto em 30 segundos
+## The project in 30 seconds
 
-O Carrier é um mensageiro sem internet sobre LoRa, com:
+Carrier is an internet-free messenger over LoRa, made of:
 
-- **App nativo** por plataforma (Windows/WinUI 3 primeiro), que guarda as chaves e faz toda a criptografia;
-- **Dispositivo LoRa** (ESP32/ESP8266 + Ra-01), que é só "modem + repetidor da mesh" e **nunca** tem chaves;
-- **Protocolo** especificado em `protocol/PROTOCOL.md`, a fonte da verdade.
+- a **native app** per platform (Windows/WinUI 3 first), which holds the keys and does all the cryptography;
+- a **LoRa device** (ESP32/ESP8266 + Ra-01), which is only a "modem + mesh relay" and **never** holds keys;
+- a **protocol** specified in `protocol/PROTOCOL.md`, the source of truth.
 
-Contexto completo: `docs/ARCHITECTURE.md`. Por que as coisas são como são: `docs/DECISIONS.md`.
+Full context: `docs/ARCHITECTURE.md`. Why things are the way they are: `docs/DECISIONS.md`.
 
-## Mapa do repositório
+## Repository map
 
-| Pasta | Conteúdo | Leia antes |
+| Folder | Contents | Read first |
 |---|---|---|
-| `protocol/` | Especificação e vetores de teste | `PROTOCOL.md` |
-| `apps/windows/` | App WinUI 3 / C# | `apps/windows/README.md`, `docs/design/THEMES.md` |
-| `apps/android/`, `apps/apple/` | Futuros apps nativos | `protocol/PROTOCOL.md` |
+| `protocol/` | Specification and test vectors | `PROTOCOL.md` |
+| `apps/windows/` | WinUI 3 / C# app | `apps/windows/README.md`, `docs/design/THEMES.md` |
+| `apps/android/`, `apps/apple/` | Future native apps | `protocol/PROTOCOL.md` |
 | `firmware/` | PlatformIO: `common/`, `esp32/`, `esp8266/` | `firmware/README.md`, `hardware/` |
-| `hardware/` | Ligações e pinagens | `WIRING.md` |
-| `docs/` | Arquitetura, decisões, segurança, design | — |
+| `hardware/` | Wiring and pinouts | `WIRING.md`, `ESP32-WIRING.md` |
+| `docs/` | Architecture, decisions, security, design | — |
+| `tools/` | Prototypes and lab tools, not shipped in the app | the tool's own `README.md` |
 
-## Regras de ouro
+## Golden rules
 
-1. **O protocolo manda.** Uma mudança em formato de quadro, pacote ou criptografia começa pelo
-   `protocol/PROTOCOL.md`, atualiza `protocol/test-vectors/` e registra no histórico do protocolo,
-   tudo no mesmo commit. Nunca faça um app ou o firmware "divergir um pouquinho".
-2. **O dispositivo não tem chaves.** Não adicione ao firmware nada que guarde chaves, decifre ou
-   assine conteúdo.
-3. **Não invente criptografia.** Use libsodium/NSec (C#), Lazysodium (Kotlin) ou CryptoKit (Swift),
-   e só as primitivas de `docs/SECURITY.md`. Nada de chaves, texto claro ou nonce em logs.
-4. **O `msg_id` nunca se repete:** ele faz parte do nonce. Salve o contador antes de transmitir.
-5. **Temas (Windows):** as views usam só os tokens `Carrier*` via `{ThemeResource}`, nunca cores fixas.
-   Toda tela funciona em claro, escuro e alto contraste. O padrão é o Fluent.
-6. **Decisões novas** ganham uma entrada em `docs/DECISIONS.md`. Não altere entradas antigas:
-   crie uma nova que as substitua.
-7. **Idioma:** documentação e textos da interface em **português (pt-BR)**; código, identificadores
-   e mensagens de commit em **inglês**.
-8. **Limites do rádio:** pacotes de no máximo 255 bytes, com 224 úteis. Pense em bytes, não em JSON.
-   Respeite o limite de tempo de ar e não suba a potência padrão sem motivo, por causa das regras
-   da Anatel.
+1. **The protocol rules.** A change to a frame, packet or cryptographic format starts in
+   `protocol/PROTOCOL.md`, updates `protocol/test-vectors/` and is recorded in the protocol
+   history, all in the same commit. Never let an app or the firmware "drift just a little".
+2. **The device has no keys.** Do not add anything to the firmware that stores keys, decrypts or
+   signs content.
+3. **Do not invent cryptography.** Use libsodium/NSec (C#), Lazysodium (Kotlin) or CryptoKit
+   (Swift), and only the primitives in `docs/SECURITY.md`. Never log keys, plaintext or nonces.
+4. **`msg_id` never repeats:** it is part of the nonce. Persist the counter before transmitting.
+5. **Themes (Windows):** views use only the `Carrier*` tokens through `{ThemeResource}`, never
+   hard-coded colours. Every screen works in light, dark and high contrast. Fluent is the default.
+6. **New decisions** get an entry in `docs/DECISIONS.md`. Do not alter old entries: add a new one
+   that supersedes them.
+7. **Language:** documentation (every Markdown file) is in **English**. UI text is in **Brazilian
+   Portuguese (pt-BR)**; when a doc quotes a UI string, keep it in Portuguese and add an English
+   gloss where it helps. Code, identifiers, code comments and commit messages are in **English**.
+   See D-017 in `docs/DECISIONS.md`.
+8. **Radio limits:** packets of at most 255 bytes, 224 of them usable. Think in bytes, not JSON.
+   Respect the airtime limit and do not raise the default power without a reason, because of the
+   Anatel rules.
 
-## Trabalho em paralelo
+## Parallel work
 
-Às vezes há mais de uma sessão de agente trabalhando no repositório ao mesmo tempo, cada uma
-numa área:
+Sometimes more than one agent session works on the repository at the same time, each in its own
+area:
 
-- **Sessão de firmware:** só `firmware/` e arquivos novos em `hardware/`.
-- **Sessão de apps/docs:** `apps/`, `docs/`, `protocol/` e os arquivos da raiz.
+- **Firmware session:** only `firmware/` and new files in `hardware/`.
+- **Apps/docs session:** `apps/`, `docs/`, `protocol/` and the root files.
 
-Não edite a área de outra sessão. Para mudar o protocolo a partir da sessão de firmware, peça à
-sessão principal. Não faça commit nem troque de branch sem que o usuário peça.
+Do not edit another session's area. To change the protocol from the firmware session, ask the main
+session. Do not commit or switch branches unless the user asks.
 
-## Comandos
+## Commands
 
-| Área | Compilar | Testar |
+| Area | Build | Test |
 |---|---|---|
 | Firmware | `pio run -d firmware` | `pio test -d firmware -e native` |
 | Windows | `dotnet build apps/windows/Carrier.sln` | `dotnet test apps/windows/Carrier.sln` |
 
-Atualize esta tabela quando os projetos existirem ou os comandos mudarem.
+Update this table when new projects appear or the commands change.
 
-## Hardware de teste disponível
+## Test hardware available
 
-- WeMos D1 R2 (ESP8266, marcação estilo D1 mini) + Ra-01 (pinagem em `hardware/WIRING.md`);
-- ESP32 + Ra-01.
+- WeMos D1 R2 (ESP8266, D1 mini-style labels) + Ra-01 (pinout in `hardware/WIRING.md`);
+- ESP32 + Ra-01 (pinout in `hardware/ESP32-WIRING.md`).

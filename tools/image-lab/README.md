@@ -1,20 +1,21 @@
-# image-lab — laboratório de fotos em HD
+# image-lab — HD photo lab
 
-Protótipo **offline** que apoia a proposta de fotos em HD/Full HD pelo rádio (D-015 em
-`docs/DECISIONS.md`). Nada daqui vai para o app. Ele responde a duas perguntas:
+An **offline** prototype that backs the proposal for HD/Full HD photos over the radio (D-015 in
+[`docs/DECISIONS.md`](../../docs/DECISIONS.md)). Nothing here ships in the app. It answers two
+questions:
 
-1. **Qual formato dá a melhor imagem em poucos bytes?** Compara JPEG, JPEG 2000, JPEG XL e
-   AVIF nos orçamentos dos modos (Garantida ≈ 3 KB, HD 720p ≈ 17 KB, Full HD ≈ 31 KB) e mede a
-   qualidade percebida com o SSIMULACRA2.
-2. **Como mandar sem depender de cada pacote?** Simula, com o mesmo tempo de ar, três formas de
-   transmitir sob 10, 20 e 30% de perda aleatória:
-   - **ARQ (hoje):** um arquivo, confirmação por bitmap e reenvio dos pedaços que faltam;
-   - **FEC único:** um arquivo mais 25% de símbolos de reparo, enviado uma vez (tudo ou nada);
-   - **Camadas (proposta):** prévia garantida (≈ 2 KB, 50% de reparo) mais a camada HD num único
-     bloco com código fountain (25% de reparo). O que faltar da camada HD é pedido uma vez no
-     fim (NACK), e qualquer símbolo novo serve.
+1. **Which format gives the best image in very few bytes?** It compares JPEG, JPEG 2000, JPEG XL and
+   AVIF at the budgets of each mode (Guaranteed ≈ 3 KB, HD 720p ≈ 17 KB, Full HD ≈ 31 KB) and
+   measures perceived quality with SSIMULACRA2.
+2. **How do we send it without depending on every single packet?** With the same airtime, it
+   simulates three ways of transmitting under 10, 20 and 30% random loss:
+   - **ARQ (today):** one file, bitmap acknowledgement and retransmission of the missing pieces;
+   - **Single FEC:** one file plus 25% repair symbols, sent once (all or nothing);
+   - **Layers (proposal):** a guaranteed preview (≈ 2 KB, 50% repair) plus the HD layer as a single
+     block with a fountain code (25% repair). Whatever is missing from the HD layer is requested
+     once at the end (NACK), and any new symbol will do.
 
-## Como rodar
+## Running it
 
 ```powershell
 python -m venv .venv
@@ -22,34 +23,34 @@ python -m venv .venv
 .venv\Scripts\python lab.py --out results
 ```
 
-Sem `--images`, o script usa quatro papéis de parede 4K que vêm com o Windows
-(`C:\Windows\Web\Wallpaper\...`), que são imagens públicas. Para testar com fotos de câmera de
-verdade, que têm ruído e textura e comprimem pior, passe `--images foto1.jpg foto2.jpg ...`.
-`--skip-sweep` pula a varredura de resolução, que é a parte mais lenta.
+Without `--images`, the script uses four 4K wallpapers that ship with Windows
+(`C:\Windows\Web\Wallpaper\...`), which are public images. To test with real camera photos, which
+have noise and texture and compress worse, pass `--images photo1.jpg photo2.jpg ...`.
+`--skip-sweep` skips the resolution sweep, which is the slowest part.
 
-Saídas em `results/`:
+Outputs in `results/`:
 
-- `results.json`: todas as medições (`compare`, `sweep` e `loss`);
-- `crop_<modo>_<codec>.png`: recortes 1:1 da primeira imagem, para comparar lado a lado;
-- `layered_<modo>_<codec>_{preview,hd}.png`: a prévia ampliada e a camada HD.
+- `results.json`: every measurement (`compare`, `sweep` and `loss`);
+- `crop_<mode>_<codec>.png`: 1:1 crops of the first image, for side-by-side comparison;
+- `layered_<mode>_<codec>_{preview,hd}.png`: the upscaled preview and the HD layer.
 
-## Como ler o SSIMULACRA2
+## Reading SSIMULACRA2 scores
 
-| Nota | Leitura |
+| Score | Meaning |
 |---|---|
-| 90 | Indistinguível do original |
-| 70 | Alta qualidade |
-| 50 | Média: artefatos visíveis, mas a foto é boa |
-| 30 | Baixa: borrada ou em blocos, mas dá para entender a cena |
-| < 10 | Muito ruim |
+| 90 | Indistinguishable from the original |
+| 70 | High quality |
+| 50 | Medium: visible artefacts, but a good photo |
+| 30 | Low: blurry or blocky, but the scene is recognisable |
+| < 10 | Very poor |
 
-Notas negativas existem e indicam que a imagem está muito distante do original.
+Negative scores exist and mean the image is very far from the original.
 
-## Limites do protótipo
+## Limits of the prototype
 
-- A perda é aleatória e independente. No rádio ela costuma vir em rajadas, e o entrelaçamento
-  dos símbolos é o que aproxima uma coisa da outra.
-- O código fountain é tratado como ideal: com `k` símbolos quaisquer, decodifica. O RaptorQ real
-  precisa de `k` + 1 ou 2 símbolos na maior parte das vezes.
-- A libjxl do `imagecodecs` não decodifica arquivo truncado, então a “prévia” é uma imagem à
-  parte, e não o começo progressivo do arquivo HD. Isso custa cerca de 2 KB a mais por foto.
+- Loss is random and independent. On the radio it tends to come in bursts, and interleaving the
+  symbols is what brings one closer to the other.
+- The fountain code is treated as ideal: it decodes from any `k` symbols. Real RaptorQ needs `k` + 1
+  or 2 symbols most of the time.
+- The libjxl in `imagecodecs` cannot decode a truncated file, so the "preview" is a separate image,
+  not the progressive start of the HD file. This costs about 2 KB more per photo.

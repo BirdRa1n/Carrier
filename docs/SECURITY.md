@@ -1,75 +1,85 @@
-# Segurança
+# Security
 
-Resumo do modelo de segurança do Carrier v0. O formato exato está em
+A summary of the Carrier v0 security model. The exact format is in
 [`protocol/PROTOCOL.md`](../protocol/PROTOCOL.md) §5.
 
-## O que é protegido
+> **Beta software.** Carrier v0 has not been independently audited. Read the
+> [known limitations](#known-limitations-of-v0) before relying on it.
 
-| Item | Protegido? | Como |
+## What is protected
+
+| Item | Protected? | How |
 |---|---|---|
-| Conteúdo das mensagens e imagens | **Sim** | ChaCha20-Poly1305 com uma chave por conversa |
-| Integridade (ninguém altera no caminho) | **Sim** | Tag AEAD, que também cobre o cabeçalho (exceto `ttl_hops`) |
-| Quem fala com quem (endereços) | **Não** | O cabeçalho vai em claro para a mesh conseguir rotear |
-| Quando e quanto se fala | **Não** | Qualquer um escuta o rádio |
-| Presença na área | **Não** | O BEACON anuncia os endereços atendidos |
+| Content of messages and images | **Yes** | ChaCha20-Poly1305 with one key per conversation |
+| Integrity (no one can alter it in transit) | **Yes** | AEAD tag, which also covers the header (except `ttl_hops`) |
+| Who talks to whom (addresses) | **No** | The header is sent in cleartext so the mesh can route it |
+| When and how much people talk | **No** | Anyone can listen to the radio |
+| Presence in the area | **No** | The BEACON announces the addresses a node serves |
 
-## Chaves
+## Keys
 
-- A **identidade** é um par Ed25519 + X25519, gerado no app na criação da conta.
-- A **chave privada** fica só no app:
-  - Windows: protegida com DPAPI (escopo do usuário, com entropia própria) no arquivo
-    `identity.json` do perfil;
-  - Android: Android Keystore (para envolver a chave);
+- The **identity** is an Ed25519 + X25519 key pair, generated in the app when the account is created.
+- The **private key** stays in the app only:
+  - Windows: protected with DPAPI (user scope, with its own entropy) in the profile's
+    `identity.json` file;
+  - Android: Android Keystore (to wrap the key);
   - iOS: Keychain.
-- **Chave da conversa direta:** X25519 + HKDF, derivada localmente. Nunca é transmitida.
-- **Chave de grupo:** aleatória, distribuída por mensagem direta cifrada.
-- **O dispositivo LoRa nunca recebe chave nenhuma.**
+- **Direct conversation key:** X25519 + HKDF, derived locally. It is never transmitted.
+- **Group key:** random, distributed through an encrypted direct message.
+- **The LoRa device never receives any key.**
 
-## Verificação
+## Verification
 
-Os contatos são adicionados por QR code ou código em texto. O app mostra o **número de segurança**
-(8 grupos de 5 dígitos), e as duas pessoas comparam pessoalmente. Enquanto não houver
-verificação, a conversa aparece como "não verificada". No Windows, o botão "Verificar chave" da
-conversa mostra o número e permite marcar o contato como verificado (ou desfazer a marcação).
-O estado fica salvo com o contato e aparece também em Contatos.
+Contacts are added by QR code or text code. The app shows the **safety number**
+(8 groups of 5 digits), and the two people compare it in person. Until it has been verified, the
+conversation is shown as "não verificada" (*not verified*). On Windows, the conversation's
+"Verificar chave" (*Verify key*) button shows the number and lets you mark the contact as verified
+(or undo the mark). The state is saved with the contact and is also shown under Contatos
+(*Contacts*).
 
-## Fotos
+## Photos
 
-- O app **recodifica** a foto a partir dos pixels antes de enviar. Assim, saem só os pixels
-  reduzidos: nada de EXIF, GPS, data, modelo da câmera ou nome do arquivo.
-- A foto recebida é salva com um nome aleatório na pasta `media` do perfil. O nome nunca vem do
-  remetente.
-- Fotos em HD chegam em AVIF e são decodificadas pelo Magick.NET (ImageMagick + libheif). Os bytes
-  vêm de outra pessoa, então o app só os lê como AVIF (sem deixar o ImageMagick adivinhar o
-  formato) e recusa dimensões acima de 4096 px antes de decodificar. Manter o pacote atualizado
-  faz parte da segurança do app.
-- No v0, o histórico (`chats.json`) e as fotos (`media`) ficam **sem cifra no disco**, protegidos
-  só pelas permissões da conta do Windows. Só a identidade usa DPAPI.
+- The app **re-encodes** the photo from its pixels before sending. Only the reduced pixels leave
+  the device: no EXIF, GPS, date, camera model or file name.
+- A received photo is saved under a random name in the profile's `media` folder. The name never
+  comes from the sender.
+- HD photos arrive as AVIF and are decoded by Magick.NET (ImageMagick + libheif). The bytes come
+  from someone else, so the app reads them only as AVIF (without letting ImageMagick guess the
+  format) and rejects dimensions above 4096 px before decoding. Keeping that package up to date is
+  part of the app's security.
+- In v0, the history (`chats.json`) and the photos (`media`) are stored **unencrypted on disk**,
+  protected only by the Windows account's permissions. Only the identity uses DPAPI.
 
 ## Nonces
 
-O nonce vem de `src + msg_id + frag_idx + tipo`. O `msg_id` é um **contador salvo em disco que
-nunca se repete**. Repetir um nonce com a mesma chave quebra a ChaCha20-Poly1305, então:
+The nonce is built from `src + msg_id + frag_idx + type`. `msg_id` is a **counter persisted to disk
+that never repeats**. Reusing a nonce with the same key breaks ChaCha20-Poly1305, so:
 
-- o contador é gravado **antes** do envio (o Windows reserva blocos de 64 e grava o fim do bloco
-  antes de usar o primeiro; depois de fechar ou travar, recomeça no fim do bloco);
-- ao restaurar um backup, o contador salta adiante, por exemplo +2³⁰;
-- com a mesma identidade em dois aparelhos, cada aparelho usa uma faixa separada do contador
-  (a definir).
+- the counter is written **before** sending (Windows reserves blocks of 64 and writes the end of
+  the block before using the first value; after a close or crash it resumes at the end of the
+  block);
+- when restoring a backup, the counter jumps ahead, for example by +2³⁰;
+- with the same identity on two devices, each device uses a separate counter range (to be defined).
 
-## Limitações conhecidas do v0
+## Known limitations of v0
 
-1. **Sem forward secrecy:** se a chave privada vazar, as mensagens antigas capturadas podem ser
-   decifradas. Plano: ratchet no v1.
-2. **Metadados expostos:** os endereços aparecem em claro.
-3. **BEACON sem assinatura:** um nó pode anunciar endereços falsos. O impacto é só no
-   roteamento, não no conteúdo.
-4. **Endereços de 4 bytes:** colisões são raras, mas possíveis. O app recusa um contato cujo
-   endereço já seja o seu ou de outro contato e pede um novo código.
-5. **Negação de serviço:** alguém pode transmitir lixo e ocupar o canal. Não há defesa no rádio.
+1. **No forward secrecy:** if the private key leaks, captured old messages can be decrypted.
+   Plan: a ratchet in v1.
+2. **Exposed metadata:** addresses are visible in cleartext.
+3. **Unsigned BEACON:** a node can announce fake addresses. This only affects routing, not content.
+4. **4-byte addresses:** collisions are rare but possible. The app rejects a contact whose address
+   is already its own or another contact's, and asks for a new code.
+5. **Denial of service:** anyone can transmit garbage and occupy the channel. There is no defence
+   at the radio level.
 
-## Regras para quem contribui (humanos e agents)
+## Reporting a vulnerability
 
-- Não implementar primitivas criptográficas à mão. Usar libsodium/NSec, Lazysodium ou CryptoKit.
-- Não registrar chaves, textos claros ou nonces em logs.
-- Toda mudança em §5 do protocolo passa por revisão e ganha vetores de teste novos.
+Please **do not** open a public issue for security problems. Report them privately through
+GitHub's private vulnerability reporting on this repository (the "Security" tab → "Report a
+vulnerability"). <!-- TODO: confirm private vulnerability reporting is enabled on the repository, or add a security contact address. -->
+
+## Rules for contributors (humans and agents)
+
+- Do not implement cryptographic primitives by hand. Use libsodium/NSec, Lazysodium or CryptoKit.
+- Do not log keys, plaintext or nonces.
+- Every change to §5 of the protocol goes through review and gets new test vectors.
