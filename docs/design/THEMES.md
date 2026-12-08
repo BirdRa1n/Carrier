@@ -58,6 +58,7 @@ tokens**, nunca cores fixas.
 | `CarrierBubbleOut` / `CarrierBubbleOutText` | Balão enviado |
 | `CarrierBubbleIn` / `CarrierBubbleInText` | Balão recebido |
 | `CarrierSuccess` / `CarrierWarning` / `CarrierDanger` | Estados (conectado, sinal fraco, erro) |
+| `CarrierScrim` / `CarrierOnScrim` | Fundo do visualizador de foto / texto e ícones sobre ele |
 
 ### Fluent (padrão)
 
@@ -75,6 +76,7 @@ destaque do Windows.
 | BubbleOut | `AccentFillColorDefaultBrush` |
 | BubbleIn | `CardBackgroundFillColorDefaultBrush` |
 | Success / Warning / Danger | `SystemFillColorSuccessBrush` / `…CautionBrush` / `…CriticalBrush` |
+| Scrim / OnScrim | `#0A0A0A` / `#FFFFFF` nas duas variantes (alto contraste: `SystemColorWindowColor` / `…WindowTextColor`) |
 
 - **Fonte:** Segoe UI Variable.
 - **Cantos:** 4 px nos controles e 8 px nos painéis (os padrões do WinUI).
@@ -101,6 +103,7 @@ destaque do Windows.
 | Success | `#5FD08A` | `#1E7A45` |
 | Warning | `#F5A524` | `#9A5B00` |
 | Danger | `#FF7A59` | `#B3361A` |
+| Scrim / OnScrim | `#0A0A0A` / `#FFFFFF` | `#0A0A0A` / `#FFFFFF` |
 
 ### Mesh
 
@@ -124,6 +127,7 @@ destaque do Windows.
 | Success | `#1E9E5A` | `#4CC38A` |
 | Warning | `#B45309` | `#F0A04B` |
 | Danger | `#C62828` | `#FF7B72` |
+| Scrim / OnScrim | `#0A0A0A` / `#FFFFFF` | `#0A0A0A` / `#FFFFFF` |
 
 > Todas as combinações de texto sobre fundo precisam de contraste ≥ 4,5:1 (≥ 3:1 para texto
 > de 24 px ou mais). Ao criar ou alterar um token, confira o contraste nas duas variantes.
@@ -179,4 +183,27 @@ destaque do Windows.
   14…` (`CarrierTextSecondary`) enquanto uma mensagem longa chega.
 - **Confirmação:** o botão de clipe abre o seletor de arquivos e, depois, um diálogo "Enviar foto
   para Ana?" com a prévia reduzida, as dimensões, o tamanho, os pacotes e os segundos de rádio, e os
-  botões Enviar (destaque) e Cancelar.
+  botões Enviar (destaque) e Cancelar. A escolha "Qualidade" oferece Garantida (JPEG pequeno, entrega confirmada),
+  HD 720p e Full HD (AVIF em camadas, com prévia), cada uma com tamanho, pacotes e tempo de rádio;
+  as opções HD ficam desativadas em SF12.
+- **Prévia chegando:** numa foto HD, o balão recebido mostra primeiro a prévia, com a legenda
+  `prévia, a foto em HD ainda está chegando`, e troca pela foto completa quando ela termina.
+
+### Visualizador de foto
+
+Clicar numa foto (ou Enter/Espaço com ela focada; nome acessível "Foto de 1280 × 800 pixels,
+18,8 KB") abre a foto por cima da tela de Conversas:
+
+- **Fundo:** `CarrierScrim`, opaco e escuro nos dois modos, porque fotos se julgam melhor sobre
+  fundo escuro. Texto e ícones em `CarrierOnScrim`. Em alto contraste, as cores do sistema.
+- **Barra superior:** à esquerda, quem enviou ("Você" ou o nome do contato) e a posição
+  (`3 de 4`), com a data, as dimensões e o tamanho abaixo (`08/12 20:27 · 1280 × 800 · 18,8 KB`).
+  À direita, botões só de ícone, com dica: Diminuir zoom, a porcentagem, Aumentar zoom,
+  Salvar como… e Fechar.
+- **Imagem:** abre inteira na janela, nunca acima de 100 % (fotos pequenas não ficam borradas).
+  Roda do mouse com Ctrl, pinça e os botões dão zoom de 10 % a 800 %; clique duplo alterna entre
+  caber na janela e 100 % no ponto clicado.
+- **Navegação:** setas laterais (Foto anterior / Próxima foto) percorrem as fotos da conversa e
+  somem nas pontas.
+- **Teclado:** Esc fecha, ← → trocam de foto, Ctrl + + / Ctrl + − dão zoom, Ctrl + 0 volta a
+  caber na janela e Ctrl + S salva. O foco começa em Fechar e volta ao campo de mensagem.

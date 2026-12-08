@@ -35,6 +35,14 @@ public sealed partial class MessageViewModel : ObservableObject
     /// <summary>Full path of the image file, for image messages.</summary>
     public string? ImagePath { get; init; }
 
+    /// <summary>The image's own size in pixels.</summary>
+    public int PixelWidth { get; init; }
+
+    public int PixelHeight { get; init; }
+
+    /// <summary>Size and time for the photo viewer, e.g. "14:02 · 1280 × 800 · 18,8 KB".</summary>
+    public string PhotoDetails { get; init; } = string.Empty;
+
     /// <summary>Displayed size: the image's own pixels, scaled up to fit a bubble.</summary>
     public double ImageWidth { get; init; }
 

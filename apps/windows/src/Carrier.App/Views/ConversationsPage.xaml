@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Page
     x:Class="Carrier.App.Views.ConversationsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -96,12 +96,19 @@
                             BorderBrush="{ThemeResource CarrierBorderBrush}"
                             BorderThickness="1"
                             CornerRadius="{StaticResource CarrierBubbleInCornerRadius}">
-                            <Image
-                                Width="{x:Bind ImageWidth}"
-                                Height="{x:Bind ImageHeight}"
+                            <Button
+                                Padding="0"
                                 AutomationProperties.Name="{x:Bind ImageDescription}"
-                                Source="{x:Bind Image}"
-                                Stretch="Uniform" />
+                                Background="Transparent"
+                                BorderThickness="0"
+                                Click="OnPhotoClick"
+                                ToolTipService.ToolTip="Abrir foto">
+                                <Image
+                                    Width="{x:Bind ImageWidth}"
+                                    Height="{x:Bind ImageHeight}"
+                                    Source="{x:Bind Image}"
+                                    Stretch="Uniform" />
+                            </Button>
                         </Border>
                         <TextBlock Margin="4,0" Style="{StaticResource CarrierMetaTextStyle}" Text="{x:Bind Meta, Mode=OneWay}" />
                     </StackPanel>
@@ -116,12 +123,19 @@
                             Background="{ThemeResource CarrierBubbleOutBrush}"
                             CornerRadius="{StaticResource CarrierBubbleOutCornerRadius}">
                             <StackPanel Spacing="4">
-                                <Image
-                                    Width="{x:Bind ImageWidth}"
-                                    Height="{x:Bind ImageHeight}"
+                                <Button
+                                    Padding="0"
                                     AutomationProperties.Name="{x:Bind ImageDescription}"
-                                    Source="{x:Bind Image}"
-                                    Stretch="Uniform" />
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    Click="OnPhotoClick"
+                                    ToolTipService.ToolTip="Abrir foto">
+                                    <Image
+                                        Width="{x:Bind ImageWidth}"
+                                        Height="{x:Bind ImageHeight}"
+                                        Source="{x:Bind Image}"
+                                        Stretch="Uniform" />
+                                </Button>
                                 <ProgressBar
                                     Margin="4,2,4,4"
                                     AutomationProperties.Name="Progresso do envio"
@@ -251,7 +265,7 @@
                     Grid.Column="2"
                     Click="OnVerifyClick"
                     Content="Verificar chave"
-                    ToolTipService.ToolTip="Comparar o número de segurança com o contato" />
+                    ToolTipService.ToolTip="Comparar o nÃºmero de seguranÃ§a com o contato" />
             </Grid>
 
             <InfoBar
@@ -259,7 +273,7 @@
                 Margin="20,12,20,0"
                 IsClosable="False"
                 IsOpen="{x:Bind views:BindHelpers.Not(ViewModel.Device.IsConnected), Mode=OneWay}"
-                Message="As mensagens só saem quando um Carrier estiver conectado pela USB, em Configurações."
+                Message="As mensagens sÃ³ saem quando um Carrier estiver conectado pela USB, em ConfiguraÃ§Ãµes."
                 Severity="Warning"
                 Title="Nenhum dispositivo conectado" />
 
@@ -333,6 +347,146 @@
                     Style="{StaticResource CarrierMetaTextStyle}"
                     Text="{x:Bind ViewModel.DraftInfo, Mode=OneWay}" />
             </Grid>
+        </Grid>
+        <!-- Photo viewer (docs/design/THEMES.md, "Visualizador de foto") -->
+        <Grid
+            x:Name="PhotoViewer"
+            Grid.ColumnSpan="3"
+            Background="{ThemeResource CarrierScrimBrush}"
+            KeyDown="OnViewerKeyDown"
+            TabFocusNavigation="Cycle"
+            Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Grid Padding="20,12" ColumnSpacing="4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock
+                        x:Name="ViewerTitle"
+                        FontWeight="SemiBold"
+                        Foreground="{ThemeResource CarrierOnScrimBrush}"
+                        Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock
+                        x:Name="ViewerDetails"
+                        Foreground="{ThemeResource CarrierOnScrimBrush}"
+                        Opacity="0.8"
+                        Style="{StaticResource CaptionTextBlockStyle}" />
+                </StackPanel>
+                <Button
+                    Grid.Column="1"
+                    Width="40"
+                    Height="40"
+                    AutomationProperties.Name="Diminuir zoom"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Click="OnZoomOutClick"
+                    Foreground="{ThemeResource CarrierOnScrimBrush}"
+                    ToolTipService.ToolTip="Diminuir zoom (Ctrl + -)">
+                    <FontIcon FontSize="16" Glyph="&#xE71F;" />
+                </Button>
+                <TextBlock
+                    x:Name="ViewerZoom"
+                    Grid.Column="2"
+                    MinWidth="48"
+                    VerticalAlignment="Center"
+                    Foreground="{ThemeResource CarrierOnScrimBrush}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    TextAlignment="Center" />
+                <Button
+                    Grid.Column="3"
+                    Width="40"
+                    Height="40"
+                    AutomationProperties.Name="Aumentar zoom"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Click="OnZoomInClick"
+                    Foreground="{ThemeResource CarrierOnScrimBrush}"
+                    ToolTipService.ToolTip="Aumentar zoom (Ctrl + +)">
+                    <FontIcon FontSize="16" Glyph="&#xE8A3;" />
+                </Button>
+                <Button
+                    Grid.Column="4"
+                    Width="40"
+                    Height="40"
+                    AutomationProperties.Name="Salvar como"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Click="OnSavePhotoClick"
+                    Foreground="{ThemeResource CarrierOnScrimBrush}"
+                    ToolTipService.ToolTip="Salvar comoâ€¦ (Ctrl + S)">
+                    <FontIcon FontSize="16" Glyph="&#xE74E;" />
+                </Button>
+                <Button
+                    x:Name="ViewerClose"
+                    Grid.Column="5"
+                    Width="40"
+                    Height="40"
+                    AutomationProperties.Name="Fechar foto"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Click="OnCloseViewerClick"
+                    Foreground="{ThemeResource CarrierOnScrimBrush}"
+                    ToolTipService.ToolTip="Fechar (Esc)">
+                    <FontIcon FontSize="16" Glyph="&#xE711;" />
+                </Button>
+            </Grid>
+
+            <ScrollViewer
+                x:Name="ViewerScroll"
+                Grid.Row="1"
+                HorizontalScrollBarVisibility="Auto"
+                MaxZoomFactor="8"
+                MinZoomFactor="0.1"
+                VerticalScrollBarVisibility="Auto"
+                SizeChanged="OnViewerSizeChanged"
+                ViewChanged="OnViewerViewChanged"
+                ZoomMode="Enabled">
+                <Image
+                    x:Name="ViewerImage"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    DoubleTapped="OnViewerDoubleTapped"
+                    Stretch="Fill" />
+            </ScrollViewer>
+
+            <Button
+                x:Name="ViewerPrevious"
+                Grid.Row="1"
+                Width="44"
+                Height="64"
+                Margin="16,0"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Center"
+                AutomationProperties.Name="Foto anterior"
+                Click="OnPreviousPhotoClick"
+                Foreground="{ThemeResource CarrierOnScrimBrush}"
+                ToolTipService.ToolTip="Foto anterior (â†)">
+                <FontIcon FontSize="16" Glyph="&#xE76B;" />
+            </Button>
+            <Button
+                x:Name="ViewerNext"
+                Grid.Row="1"
+                Width="44"
+                Height="64"
+                Margin="16,0"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Center"
+                AutomationProperties.Name="PrÃ³xima foto"
+                Click="OnNextPhotoClick"
+                Foreground="{ThemeResource CarrierOnScrimBrush}"
+                ToolTipService.ToolTip="PrÃ³xima foto (â†’)">
+                <FontIcon FontSize="16" Glyph="&#xE76C;" />
+            </Button>
         </Grid>
     </Grid>
 </Page>

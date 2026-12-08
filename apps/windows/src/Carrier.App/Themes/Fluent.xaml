@@ -25,6 +25,9 @@
             <StaticResource x:Key="CarrierSuccessBrush" ResourceKey="SystemFillColorSuccessBrush" />
             <StaticResource x:Key="CarrierWarningBrush" ResourceKey="SystemFillColorCautionBrush" />
             <StaticResource x:Key="CarrierDangerBrush" ResourceKey="SystemFillColorCriticalBrush" />
+            <!-- Photo viewer: photos are judged on a dark backdrop in both modes. -->
+            <SolidColorBrush x:Key="CarrierScrimBrush" Color="#FF0A0A0A" />
+            <SolidColorBrush x:Key="CarrierOnScrimBrush" Color="#FFFFFFFF" />
         </ResourceDictionary>
 
         <ResourceDictionary x:Key="Dark">
@@ -43,6 +46,9 @@
             <StaticResource x:Key="CarrierSuccessBrush" ResourceKey="SystemFillColorSuccessBrush" />
             <StaticResource x:Key="CarrierWarningBrush" ResourceKey="SystemFillColorCautionBrush" />
             <StaticResource x:Key="CarrierDangerBrush" ResourceKey="SystemFillColorCriticalBrush" />
+            <!-- Photo viewer: photos are judged on a dark backdrop in both modes. -->
+            <SolidColorBrush x:Key="CarrierScrimBrush" Color="#FF0A0A0A" />
+            <SolidColorBrush x:Key="CarrierOnScrimBrush" Color="#FFFFFFFF" />
         </ResourceDictionary>
 
         <!-- High contrast: always defer to the system palette. -->
@@ -62,6 +68,8 @@
             <StaticResource x:Key="CarrierSuccessBrush" ResourceKey="SystemColorWindowTextColorBrush" />
             <StaticResource x:Key="CarrierWarningBrush" ResourceKey="SystemColorWindowTextColorBrush" />
             <StaticResource x:Key="CarrierDangerBrush" ResourceKey="SystemColorWindowTextColorBrush" />
+            <StaticResource x:Key="CarrierScrimBrush" ResourceKey="SystemColorWindowColorBrush" />
+            <StaticResource x:Key="CarrierOnScrimBrush" ResourceKey="SystemColorWindowTextColorBrush" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 

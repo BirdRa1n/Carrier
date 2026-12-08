@@ -284,6 +284,11 @@ public sealed partial class ConversationsViewModel : ObservableObject
             Kind = record.IsImage ? MessageKind.Image : MessageKind.Text,
             Text = record.Text,
             ImagePath = record.ImagePath,
+            PixelWidth = record.ImageWidth,
+            PixelHeight = record.ImageHeight,
+            PhotoDetails = record.IsImage
+                ? $"{record.Timestamp.ToLocalTime().ToString("dd/MM HH:mm", Culture)} · {record.ImageWidth} × {record.ImageHeight} · {FormatSize(record.ImageBytes)}"
+                : string.Empty,
             ImageWidth = record.ImageWidth * scale,
             ImageHeight = record.ImageHeight * scale,
             ImageDescription = record.IsImage

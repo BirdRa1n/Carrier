@@ -6,6 +6,7 @@ using Carrier.App.ViewModels;
 using Carrier.Core.Messaging;
 using Carrier.Core.Protocol;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -277,6 +278,223 @@ public sealed partial class ConversationsPage : Page
         if (ViewModel.SendCommand.CanExecute(null))
         {
             ViewModel.SendCommand.Execute(null);
+        }
+    }
+
+    // ---- Photo viewer ------------------------------------------------------------------------
+
+    private List<MessageViewModel> _viewerPhotos = [];
+    private int _viewerIndex;
+    private bool _viewerFitPending;
+
+    private void OnPhotoClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is MessageViewModel message)
+        {
+            OpenViewer(message);
+        }
+    }
+
+    private void OpenViewer(MessageViewModel message)
+    {
+        if (ViewModel.SelectedConversation is not { } conversation || message.ImagePath is null)
+        {
+            return;
+        }
+
+        _viewerPhotos = conversation.Messages
+            .Where(m => m.Kind == MessageKind.Image && m.ImagePath is { } p && File.Exists(p))
+            .ToList();
+        _viewerIndex = Math.Max(0, _viewerPhotos.IndexOf(message));
+        if (_viewerPhotos.Count == 0)
+        {
+            return;
+        }
+
+        PhotoViewer.Visibility = Visibility.Visible;
+        ShowViewerPhoto();
+        ViewerClose.Focus(FocusState.Programmatic);
+    }
+
+    private void ShowViewerPhoto()
+    {
+        MessageViewModel photo = _viewerPhotos[_viewerIndex];
+        string who = photo.IsOutgoing ? "Você" : ViewModel.SelectedConversation?.Name ?? string.Empty;
+        ViewerTitle.Text = _viewerPhotos.Count > 1 ? $"{who} · {_viewerIndex + 1} de {_viewerPhotos.Count}" : who;
+        ViewerDetails.Text = photo.PhotoDetails;
+
+        // Full resolution here, unlike the bubble, which decodes at its own small size.
+        ViewerImage.Source = new BitmapImage(new Uri(photo.ImagePath!));
+        ViewerImage.Width = photo.PixelWidth;
+        ViewerImage.Height = photo.PixelHeight;
+        AutomationProperties.SetName(ViewerImage, photo.ImageDescription);
+
+        ViewerPrevious.Visibility = _viewerIndex > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ViewerNext.Visibility = _viewerIndex < _viewerPhotos.Count - 1 ? Visibility.Visible : Visibility.Collapsed;
+
+        _viewerFitPending = true;
+        ViewerScroll.UpdateLayout();
+        FitViewerPhoto();
+    }
+
+    /// <summary>Zoom that fits the whole photo, never above 100 % so small photos stay sharp.</summary>
+    private float FitZoom()
+    {
+        MessageViewModel photo = _viewerPhotos[_viewerIndex];
+        double width = ViewerScroll.ViewportWidth - 32;
+        double height = ViewerScroll.ViewportHeight - 32;
+        if (width <= 0 || height <= 0 || photo.PixelWidth <= 0 || photo.PixelHeight <= 0)
+        {
+            return 1;
+        }
+
+        return (float)Math.Min(1, Math.Min(width / photo.PixelWidth, height / photo.PixelHeight));
+    }
+
+    private void FitViewerPhoto()
+    {
+        if (ViewerScroll.ViewportWidth <= 0)
+        {
+            return; // Not laid out yet; OnViewerViewChanged or SizeChanged retries.
+        }
+
+        _viewerFitPending = false;
+        ViewerScroll.ChangeView(0, 0, FitZoom(), disableAnimation: true);
+        UpdateZoomText(FitZoom());
+    }
+
+    private void ZoomViewer(float factor)
+    {
+        float zoom = Math.Clamp(factor, ViewerScroll.MinZoomFactor, ViewerScroll.MaxZoomFactor);
+        double centerX = (ViewerScroll.HorizontalOffset + ViewerScroll.ViewportWidth / 2) / ViewerScroll.ZoomFactor;
+        double centerY = (ViewerScroll.VerticalOffset + ViewerScroll.ViewportHeight / 2) / ViewerScroll.ZoomFactor;
+        ViewerScroll.ChangeView(
+            centerX * zoom - ViewerScroll.ViewportWidth / 2,
+            centerY * zoom - ViewerScroll.ViewportHeight / 2,
+            zoom);
+    }
+
+    private void UpdateZoomText(float zoom) =>
+        ViewerZoom.Text = $"{Math.Round(zoom * 100).ToString(CultureInfo.InvariantCulture)} %";
+
+    private void OnViewerViewChanged(object? sender, ScrollViewerViewChangedEventArgs e)
+    {
+        if (_viewerFitPending)
+        {
+            FitViewerPhoto();
+            return;
+        }
+
+        UpdateZoomText(ViewerScroll.ZoomFactor);
+    }
+
+    private void OnViewerDoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+    {
+        // Toggle between fitting the window and 100 % around the point that was double-clicked.
+        float fit = FitZoom();
+        if (Math.Abs(ViewerScroll.ZoomFactor - fit) > 0.01f)
+        {
+            ViewerScroll.ChangeView(0, 0, fit);
+            return;
+        }
+
+        Windows.Foundation.Point point = e.GetPosition(ViewerImage);
+        ViewerScroll.ChangeView(
+            point.X - ViewerScroll.ViewportWidth / 2,
+            point.Y - ViewerScroll.ViewportHeight / 2,
+            1);
+    }
+
+    private void OnZoomInClick(object sender, RoutedEventArgs e) => ZoomViewer(ViewerScroll.ZoomFactor * 1.25f);
+
+    private void OnZoomOutClick(object sender, RoutedEventArgs e) => ZoomViewer(ViewerScroll.ZoomFactor / 1.25f);
+
+    private void OnPreviousPhotoClick(object sender, RoutedEventArgs e) => StepViewer(-1);
+
+    private void OnNextPhotoClick(object sender, RoutedEventArgs e) => StepViewer(1);
+
+    private void StepViewer(int delta)
+    {
+        int next = _viewerIndex + delta;
+        if (next >= 0 && next < _viewerPhotos.Count)
+        {
+            _viewerIndex = next;
+            ShowViewerPhoto();
+        }
+    }
+
+    private void OnCloseViewerClick(object sender, RoutedEventArgs e) => CloseViewer();
+
+    private void CloseViewer()
+    {
+        PhotoViewer.Visibility = Visibility.Collapsed;
+        ViewerImage.Source = null;
+        _viewerPhotos = [];
+        DraftBox.Focus(FocusState.Programmatic);
+    }
+
+    private void OnViewerKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        bool control = Microsoft.UI.Input.InputKeyboardSource
+            .GetKeyStateForCurrentThread(VirtualKey.Control)
+            .HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+        switch (e.Key)
+        {
+            case VirtualKey.Escape:
+                CloseViewer();
+                break;
+            case VirtualKey.Left:
+                StepViewer(-1);
+                break;
+            case VirtualKey.Right:
+                StepViewer(1);
+                break;
+            case (VirtualKey)187 or VirtualKey.Add when control: // Ctrl + "+" / "="
+                ZoomViewer(ViewerScroll.ZoomFactor * 1.25f);
+                break;
+            case (VirtualKey)189 or VirtualKey.Subtract when control:
+                ZoomViewer(ViewerScroll.ZoomFactor / 1.25f);
+                break;
+            case VirtualKey.Number0 when control:
+                FitViewerPhoto();
+                break;
+            case VirtualKey.S when control:
+                OnSavePhotoClick(sender, e);
+                break;
+            default:
+                return;
+        }
+
+        e.Handled = true;
+    }
+
+    private async void OnSavePhotoClick(object sender, RoutedEventArgs e)
+    {
+        if (_viewerPhotos.Count == 0 || _viewerPhotos[_viewerIndex].ImagePath is not { } path)
+        {
+            return;
+        }
+
+        var picker = new FileSavePicker
+        {
+            SuggestedStartLocation = PickerLocationId.PicturesLibrary,
+            SuggestedFileName = $"Carrier {DateTime.Now:yyyy-MM-dd HH-mm-ss}",
+        };
+        picker.FileTypeChoices.Add("Imagem JPEG", [Path.GetExtension(path) is { Length: > 0 } ext ? ext : ".jpg"]);
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow));
+
+        if (await picker.PickSaveFileAsync() is { } file)
+        {
+            await FileIO.WriteBytesAsync(file, await File.ReadAllBytesAsync(path));
+        }
+    }
+
+    private void OnViewerSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (PhotoViewer.Visibility == Visibility.Visible && _viewerPhotos.Count > 0
+            && Math.Abs(ViewerScroll.ZoomFactor - FitZoom()) > 0.01f && ViewerScroll.ZoomFactor < FitZoom())
+        {
+            FitViewerPhoto();
         }
     }
 }
