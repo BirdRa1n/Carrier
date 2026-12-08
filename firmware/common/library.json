@@ -1,0 +1,11 @@
+{
+  "name": "carrier-common",
+  "version": "0.1.0",
+  "description": "Núcleo do firmware Carrier: COBS, CRC16, link do host, cabeçalho do pacote de rádio, deduplicação e regras do repetidor. O nó Arduino (src/node) só compila com ARDUINO definido.",
+  "frameworks": "*",
+  "platforms": "*",
+  "build": {
+    "srcDir": "src",
+    "includeDir": "src"
+  }
+}
