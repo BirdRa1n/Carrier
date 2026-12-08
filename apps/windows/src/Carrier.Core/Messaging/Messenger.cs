@@ -43,7 +43,16 @@ public sealed class OutgoingMessage(uint to, uint messageId, MessageContent cont
 
     /// <summary>Why the message failed, in Portuguese for the UI.</summary>
     public string? FailureReason { get; internal set; }
+
+    /// <summary>Fragments transmitted so far in the current attempt.</summary>
+    public int FragmentsSent { get; internal set; }
+
+    /// <summary>Fragments the current attempt transmits: all of them at first, then only the missing ones.</summary>
+    public int FragmentsToSend { get; internal set; }
 }
+
+/// <summary>Progress of a fragmented message that is still arriving.</summary>
+public sealed record IncomingProgress(uint From, uint MessageId, int Received, int Count);
 
 /// <summary>A decrypted, reassembled message from a contact.</summary>
 public sealed record IncomingMessage(
@@ -90,6 +99,9 @@ public sealed class Messenger : IDisposable
     public event EventHandler<IncomingMessage>? MessageReceived;
 
     public event EventHandler<OutgoingMessage>? DeliveryChanged;
+
+    /// <summary>A new fragment of a message that is not complete yet arrived.</summary>
+    public event EventHandler<IncomingProgress>? FragmentReceived;
 
     /// <summary>The connected device, or <c>null</c> when there is none.</summary>
     public IRadioTransmitter? Transmitter { get; set; }
@@ -231,6 +243,8 @@ public sealed class Messenger : IDisposable
                 }
 
                 message.Attempt = attempt;
+                message.FragmentsSent = 0;
+                message.FragmentsToSend = acknowledged.Count(a => !a);
                 Update(message, DeliveryState.Sending);
 
                 for (int i = 0; i < packets.Length; i++)
@@ -245,6 +259,12 @@ public sealed class Messenger : IDisposable
                     {
                         Update(message, DeliveryState.Failed, DescribeTxStatus(result.Status));
                         return;
+                    }
+
+                    message.FragmentsSent++;
+                    if (message.FragmentsSent < message.FragmentsToSend)
+                    {
+                        Update(message, DeliveryState.Sending);
                     }
                 }
 
@@ -292,13 +312,18 @@ public sealed class Messenger : IDisposable
         FragmentOutcome outcome;
         Reassembler.Entry entry;
         int version;
+        int received = 0;
+        bool newFragment = false;
         bool ackRequested = header.Flags.HasFlag(RadioPacketOptions.AckRequested);
         bool repeatAck = false;
         lock (_gate)
         {
             DateTimeOffset now = _time.GetUtcNow();
+            int before = _reassembler.VersionOf(header.Source, header.MessageId);
             outcome = _reassembler.Add(header.Source, header.MessageId, header.FragmentIndex, header.FragmentCount, plaintext, now, out entry);
             version = entry.Version;
+            newFragment = outcome == FragmentOutcome.Partial && version != before;
+            received = entry.ReceivedCount;
 
             if (ackRequested && outcome == FragmentOutcome.Completed)
             {
@@ -333,8 +358,17 @@ public sealed class Messenger : IDisposable
                 _ = SendAckAsync(header.Source, AckPayload.ForComplete(header.MessageId));
                 break;
 
-            case FragmentOutcome.Partial when ackRequested:
-                _ = ReportMissingFragmentsAsync(entry, version);
+            case FragmentOutcome.Partial:
+                if (newFragment)
+                {
+                    FragmentReceived?.Invoke(this, new IncomingProgress(header.Source, header.MessageId, received, entry.Count));
+                }
+
+                if (ackRequested)
+                {
+                    _ = ReportMissingFragmentsAsync(entry, version);
+                }
+
                 break;
         }
     }

@@ -147,6 +147,18 @@ def main():
          "expected": {"fragment_count": len(chunks), "fragments": chunks}},
     ])
 
+    # Decrypted DATA content (§5.5). The image bytes are a fixed pattern framed by JPEG
+    # start/end markers: the vector covers the layout, not image decoding.
+    image_bytes = bytes([0xFF, 0xD8, 0xFF, 0xE0]) + bytes((i * 37 + 11) % 256 for i in range(692)) + bytes([0xFF, 0xD9])
+    image_plain = bytes([0x02]) + struct.pack("<BHH", 1, 160, 120) + image_bytes
+    image_chunks = [image_plain[i:i + 222] for i in range(0, len(image_plain), 222)]
+    write("content.json", "PROTOCOL.md §5.5", [
+        {"name": "text", "input": {"type": "text", "text": "Olá, Bob!"},
+         "expected": {"plaintext": bytes([0x01]) + "Olá, Bob!".encode()}},
+        {"name": "JPEG image 160x120", "input": {"type": "image", "mime": 1, "width": 160, "height": 120, "data": image_bytes},
+         "expected": {"plaintext": image_plain, "fragment_count": len(image_chunks), "fragments": image_chunks}},
+    ])
+
 
 if __name__ == "__main__":
     main()

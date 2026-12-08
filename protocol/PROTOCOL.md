@@ -223,8 +223,16 @@ Os fragmentos são decifrados um a um e concatenados em ordem. O resultado é:
 | dados | depende do tipo |
 
 - **Texto:** UTF-8.
-- **Imagem:** `mime u8` (1 = JPEG, 2 = WebP), `width u16`, `height u16` e os bytes da imagem. O app
-  reduz a imagem antes do envio (alvo de 2 a 4 KB, ex.: 160×120).
+- **Imagem:** `mime u8` (1 = JPEG, 2 = WebP), `width u16`, `height u16` e os bytes do arquivo da
+  imagem, até o fim do conteúdo.
+  - `width` e `height` são as dimensões em pixels da imagem enviada, de 1 a 4096. O destino
+    descarta a mensagem se forem 0 ou maiores que 4096, ou se o `mime` for desconhecido.
+  - No v0, o remetente **envia JPEG** (baseline). Todo app precisa saber exibir JPEG; WebP é
+    opcional na recepção.
+  - O remetente **reduz a imagem antes do envio**: alvo de até 3 KB (cerca de 14 pacotes) e lado
+    maior de no máximo 192 px. O conteúdo inteiro cabe em 255 fragmentos (56.610 bytes), mas
+    imagens grandes custam minutos de tempo de ar; o app deve mostrar o custo antes de enviar.
+  - A imagem é **recodificada** a partir dos pixels, sem metadados (EXIF, GPS, nome do arquivo).
 
 ### 5.6 ACK
 
@@ -264,3 +272,4 @@ de ar estimado × (TTL + 1). Para grupos, ACK não é pedido no v0.
 | v0-rascunho | 2026-12-08 | §3.3: 1º endereço de `SET_ADDRESSES` = usuário (não retransmite); os demais = grupos. §4.3: limite de tempo de ar como constante de build (10%); campos do BEACON do nó |
 | v0-rascunho | 2026-12-08 | §5.2: base32 da RFC 4648, maiúsculo e sem preenchimento. §5.4: quando fragmentar. §5.6: ordem dos bits do bitmap, cabeçalho do ACK e quando confirmar. §6: deduplicação × reenvio. Vetores `identity`, `dm-key`, `aead` e `fragmentation` |
 | v0-rascunho | 2026-12-08 | §4.3: cópia repetida para o endereço do usuário é entregue ao app (resolve o reenvio após ACK perdido). §5.6: limite de ACKs repetidos |
+| v0-rascunho | 2026-12-08 | §5.5: detalhes da imagem (dimensões válidas, JPEG obrigatório, alvo de 3 KB e 192 px, sem metadados). Vetor `content` |

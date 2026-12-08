@@ -80,6 +80,58 @@ public sealed class MessengerTests : IDisposable
     }
 
     [Fact]
+    public async Task Image_is_fragmented_as_in_the_vector_and_reports_progress()
+    {
+        JsonElement vector = Vectors.Case("content.json", "JPEG image 160x120");
+        byte[] plaintext = vector.GetProperty("expected").Hex("plaintext");
+        var fragments = vector.GetProperty("expected").GetProperty("fragments").EnumerateArray()
+            .Select(f => Convert.FromHexString(f.GetString()!)).ToList();
+
+        var sent = new List<(int Sent, int ToSend)>();
+        _aliceMessenger.DeliveryChanged += (_, m) =>
+        {
+            if (m.State == DeliveryState.Sending)
+            {
+                lock (sent)
+                {
+                    sent.Add((m.FragmentsSent, m.FragmentsToSend));
+                }
+            }
+        };
+        var arriving = new List<IncomingProgress>();
+        _bobMessenger.FragmentReceived += (_, p) =>
+        {
+            lock (arriving)
+            {
+                arriving.Add(p);
+            }
+        };
+
+        Task<IncomingMessage> received = NextMessage(_bobMessenger);
+        Task<OutgoingMessage> settled = Settled(_aliceMessenger);
+        _aliceMessenger.Send(_bob.Address, MessageContent.TryDecode(plaintext)!);
+
+        ImageContent image = (await received.WaitAsync(Wait)).Content.Image!;
+        Assert.Equal(160, image.Width);
+        Assert.Equal(DeliveryState.Delivered, (await settled.WaitAsync(Wait)).State);
+
+        List<byte[]> data = _air.Sent.Where(p => p[0] == (byte)RadioPacketType.Data).ToList();
+        Assert.Equal(fragments.Count, data.Count);
+        for (int i = 0; i < data.Count; i++)
+        {
+            Assert.True(PacketCipher.TryOpen(data[i], _bobKey, out _, out byte[]? chunk));
+            Assert.Equal(fragments[i], chunk);
+        }
+
+        // Sender: once before the first fragment, then after each one but the last.
+        Assert.Equal([(0, 4), (1, 4), (2, 4), (3, 4)], sent);
+
+        // Receiver: one report per new fragment until the message completes.
+        Assert.Equal([1, 2, 3], arriving.OrderBy(p => p.Received).Select(p => p.Received));
+        Assert.All(arriving, p => Assert.Equal(4, p.Count));
+    }
+
+    [Fact]
     public async Task Missing_fragment_is_reported_and_resent()
     {
         int dropped = 0;

@@ -53,6 +53,10 @@ internal sealed class Reassembler
         return entry.IsComplete ? FragmentOutcome.Completed : FragmentOutcome.Partial;
     }
 
+    /// <summary>Version of a pending message, or -1 when there is none yet.</summary>
+    public int VersionOf(uint source, uint messageId) =>
+        _entries.TryGetValue((source, messageId), out Entry? entry) ? entry.Version : -1;
+
     private void Purge(DateTimeOffset now)
     {
         foreach ((uint, uint) key in _entries.Where(e => now - e.Value.LastSeen > Retention).Select(e => e.Key).ToList())
@@ -78,6 +82,8 @@ internal sealed class Reassembler
         public DateTimeOffset? LastAckAt { get; set; }
 
         public bool IsComplete => _parts is null;
+
+        public int ReceivedCount => _parts is null ? Count : _received;
 
         /// <summary>The reassembled plaintext, available once the message completes.</summary>
         public byte[]? Content { get; private set; }
