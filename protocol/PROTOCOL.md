@@ -141,7 +141,8 @@ Se `FRAG` estiver ligado, logo depois do cabeçalho vêm `frag_idx u8` (começa 
 | `0x1` | DATA | Cifrado (§5). Mensagem de texto, imagem etc. |
 | `0x2` | ACK | Cifrado (§5). Confirmação de ponta a ponta |
 | `0x3` | BEACON | Em claro: `node_id u32`, `caps u8`, `count u8`, `count × u32` com os endereços atendidos |
-| `0x4–0xF` | — | Reservados |
+| `0x4` | STREAM | Cifrado (§5). Um símbolo de uma imagem em camadas (§5.7) |
+| `0x5–0xF` | — | Reservados |
 
 ### 4.3 Regras do repetidor (firmware)
 
@@ -213,6 +214,10 @@ pacote só, com `flags = ACK_REQ | ENCRYPTED` e sem os campos de fragmento. Caso
 em pedaços de 222 bytes (o último pode ser menor), com `flags = ACK_REQ | FRAG | ENCRYPTED` e
 `frag_count = ceil(tamanho / 222)`.
 
+Pacotes STREAM (§5.7) também usam `FRAG`, mas com outro sentido: o par `frag_idx`/`frag_count`
+numera os pacotes de uma **rajada**, e cada rajada tem um `msg_id` próprio. Assim o nonce nunca se
+repete e a deduplicação do §4.3 funciona sem mudar o firmware.
+
 ### 5.5 Conteúdo decifrado de um DATA
 
 Os fragmentos são decifrados um a um e concatenados em ordem. O resultado é:
@@ -223,7 +228,7 @@ Os fragmentos são decifrados um a um e concatenados em ordem. O resultado é:
 | dados | depende do tipo |
 
 - **Texto:** UTF-8.
-- **Imagem:** `mime u8` (1 = JPEG, 2 = WebP), `width u16`, `height u16` e os bytes do arquivo da
+- **Imagem:** `mime u8` (1 = JPEG, 2 = WebP, 3 = AVIF), `width u16`, `height u16` e os bytes do arquivo da
   imagem, até o fim do conteúdo.
   - `width` e `height` são as dimensões em pixels da imagem enviada, de 1 a 4096. O destino
     descarta a mensagem se forem 0 ou maiores que 4096, ou se o `mime` for desconhecido.
@@ -232,12 +237,14 @@ Os fragmentos são decifrados um a um e concatenados em ordem. O resultado é:
   - O remetente **reduz a imagem antes do envio**: alvo de até 3 KB (cerca de 14 pacotes) e lado
     maior de no máximo 192 px. O conteúdo inteiro cabe em 255 fragmentos (56.610 bytes), mas
     imagens grandes custam minutos de tempo de ar; o app deve mostrar o custo antes de enviar.
+  - Fotos maiores que isso vão em camadas por STREAM (§5.7), em **AVIF** (`mime = 3`). Quem
+    implementa o §5.7 precisa saber exibir AVIF.
   - A imagem é **recodificada** a partir dos pixels, sem metadados (EXIF, GPS, nome do arquivo).
 
 ### 5.6 ACK
 
-Conteúdo decifrado: `acked_msg_id u32`, `status u8` (0 = completo, 1 = faltam fragmentos), e, se
-`status = 1`, um bitmap de `ceil(frag_count / 8)` bytes com os fragmentos recebidos: o fragmento `i`
+Conteúdo decifrado: `acked_msg_id u32`, `status u8` (0 = completo, 1 = faltam fragmentos,
+2 = pedido de símbolos de um STREAM, §5.7), e, se `status = 1`, um bitmap de `ceil(frag_count / 8)` bytes com os fragmentos recebidos: o fragmento `i`
 é o bit `1 << (i % 8)` do byte `i / 8`.
 
 **Cabeçalho do ACK:** tipo `ACK`, `flags = ENCRYPTED` (sem `ACK_REQ` nem `FRAG`), `src` = quem
@@ -256,6 +263,78 @@ cifrado com a mesma chave da conversa.
 O remetente reenvia só os fragmentos ausentes. O tempo de espera pelo ACK é proporcional ao tempo
 de ar estimado × (TTL + 1). Para grupos, ACK não é pedido no v0.
 
+Um app que recebe um `status` desconhecido ignora o ACK.
+
+### 5.7 STREAM: imagem em camadas com correção de erros
+
+Para fotos maiores que a do §5.5, o conteúdo vai em **camadas**: a camada 0 é uma prévia pequena
+que chega quase sempre, e a camada 1 é a imagem em alta resolução. Cada camada é protegida por
+um código de apagamento: o destino reconstrói a camada com **quaisquer** `K` símbolos recebidos,
+sem importar quais se perderam. Não há ACK por pacote: o remetente manda uma rajada, e o destino
+pede no fim só a **quantidade** de símbolos que ainda faltam.
+
+**Dados de uma camada.** Cada camada é um conteúdo completo do §5.5 (`content_type = 0x02`,
+`mime`, `width`, `height` e o arquivo), com no máximo 54.570 bytes (255 × 214). O destino mostra a
+maior camada que conseguiu decodificar. Recomendação para o v0:
+
+| Camada | Conteúdo | Reparo |
+|---|---|---|
+| 0 · prévia | AVIF de até ~2 KB, lado maior de 320 px | 50% de `K` |
+| 1 · HD | AVIF no tamanho do modo (HD 720p ≈ 17 KB, Full HD ≈ 31 KB) | 25% de `K` |
+
+O app pode ajustar o reparo conforme a perda que medir no enlace. Os modos em HD não devem ser
+oferecidos em SF12, por causa do tempo de ar.
+
+**Símbolos.** `T = 214` bytes. A camada é dividida em `K = ceil(layer_len / 214)` símbolos de
+origem, e o último é completado com zeros. O código é **Reed-Solomon sistemático com matriz de
+Cauchy sobre GF(2⁸)** (polinômio `x⁸ + x⁴ + x³ + x² + 1`, `0x11D`):
+
+- o símbolo com `esi < K` é o próprio símbolo de origem `S[esi]`;
+- o símbolo de reparo com `esi = e`, em que `K ≤ e ≤ 255`, é `R[e] = Σ_{j<K} inv(e ⊕ j) · S[j]`,
+  byte a byte, com soma = XOR e produto e inverso em GF(2⁸).
+
+Como `e ≥ K > j`, o termo `e ⊕ j` nunca é zero. Qualquer conjunto de `K` símbolos distintos forma
+uma matriz inversível (Cauchy sistemática), então o destino decodifica resolvendo o sistema por
+eliminação de Gauss. Limite: `K + reparo ≤ 256` por camada.
+
+**Pacote STREAM.** Cabeçalho (§4.1) com tipo `STREAM`, `flags = FRAG | ENCRYPTED` (sem `ACK_REQ`),
+`msg_id` novo do contador do remetente para cada rajada, `frag_idx` = posição na rajada e
+`frag_count` = tamanho da rajada (1–255). Nonce e AAD seguem o §5.4. Conteúdo decifrado, sempre
+com 222 bytes:
+
+| Campo | Tipo |
+|---|---|
+| `stream_id` | u32: o `msg_id` da primeira rajada, que identifica a foto |
+| `layer` | u8: nibble baixo = índice da camada; nibble alto = número de camadas − 1 |
+| `esi` | u8: índice do símbolo na camada (0–255) |
+| `layer_len` | u16: tamanho em bytes dos dados da camada |
+| símbolo | 214 bytes |
+
+Todo pacote se descreve sozinho: o destino não precisa receber um pacote específico para começar.
+
+**Envio.** A primeira rajada leva, em ordem, todos os símbolos da camada 0 (`esi` de 0 a
+`K₀ + R₀ − 1`) e depois os da camada 1. Uma rajada tem no máximo 255 pacotes; uma foto maior
+continua em outra rajada, com outro `msg_id`. Entre pacotes vale o mesmo intervalo de um DATA
+fragmentado, e o limite de tempo de ar do §4.3 continua valendo para todos os nós.
+
+**Pedido de símbolos (NACK).** Quando o canal fica em silêncio pelo mesmo tempo da regra do
+`status = 1` (§5.6), o destino responde com um ACK com `status = 2`:
+
+| Campo | Tipo |
+|---|---|
+| `acked_msg_id` | u32: o `stream_id` |
+| `status` | u8: `2` |
+| `need` | `camadas × u8`: quantos símbolos ainda faltam em cada camada (0 = decodificada) |
+
+O remetente responde com uma rajada nova (novo `msg_id`) que leva, para cada camada com
+`need > 0`, `need + 2` símbolos de reparo que ainda não enviou. Se os `esi` livres acabarem, ele
+recomeça do 0, e o destino ignora símbolos que já tem. Quando todas as camadas estão
+decodificadas, o destino manda um ACK com `status = 0` e `acked_msg_id = stream_id`.
+
+Se o remetente não recebe nem NACK nem ACK no tempo de espera do §5.6, ele manda uma rajada de 2
+símbolos de reparo da última camada, para provocar a resposta. Ele desiste depois de 4 tentativas
+seguidas sem resposta. A prévia já exibida continua valendo, mesmo que a camada HD não complete.
+
 ## 6. Questões em aberto
 
 - Sem *forward secrecy* no v0: a chave da conversa é estática. Avaliar um ratchet (como o Double Ratchet) no v1.
@@ -273,3 +352,4 @@ de ar estimado × (TTL + 1). Para grupos, ACK não é pedido no v0.
 | v0-rascunho | 2026-12-08 | §5.2: base32 da RFC 4648, maiúsculo e sem preenchimento. §5.4: quando fragmentar. §5.6: ordem dos bits do bitmap, cabeçalho do ACK e quando confirmar. §6: deduplicação × reenvio. Vetores `identity`, `dm-key`, `aead` e `fragmentation` |
 | v0-rascunho | 2026-12-08 | §4.3: cópia repetida para o endereço do usuário é entregue ao app (resolve o reenvio após ACK perdido). §5.6: limite de ACKs repetidos |
 | v0-rascunho | 2026-12-08 | §5.5: detalhes da imagem (dimensões válidas, JPEG obrigatório, alvo de 3 KB e 192 px, sem metadados). Vetor `content` |
+| v0-rascunho | 2026-12-08 | §4.2, §5.7: tipo STREAM para fotos em camadas (prévia + HD), com Reed-Solomon de Cauchy e pedido de símbolos (ACK `status = 2`). §5.5: `mime = 3` (AVIF). Vetor `stream` |

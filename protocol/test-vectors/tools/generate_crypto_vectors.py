@@ -21,8 +21,75 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 OUT = Path(__file__).resolve().parent.parent
 
-DATA, ACK = 0x1, 0x2
+DATA, ACK, STREAM = 0x1, 0x2, 0x4
 ACK_REQ, FRAG, ENCRYPTED = 0x01, 0x02, 0x04
+
+
+# --- Reed-Solomon over GF(2^8), systematic Cauchy (PROTOCOL.md §5.7) -------------------
+GF_POLY = 0x11D
+GF_EXP = [0] * 512
+GF_LOG = [0] * 256
+_x = 1
+for _i in range(255):
+    GF_EXP[_i] = _x
+    GF_LOG[_x] = _i
+    _x <<= 1
+    if _x & 0x100:
+        _x ^= GF_POLY
+for _i in range(255, 512):
+    GF_EXP[_i] = GF_EXP[_i - 255]
+
+
+def gf_mul(a, b):
+    return 0 if a == 0 or b == 0 else GF_EXP[GF_LOG[a] + GF_LOG[b]]
+
+
+def gf_inv(a):
+    assert a != 0
+    return GF_EXP[255 - GF_LOG[a]]
+
+
+SYMBOL = 214
+
+
+def rs_source(layer):
+    k = -(-len(layer) // SYMBOL)
+    padded = layer + bytes(k * SYMBOL - len(layer))
+    return [padded[i * SYMBOL:(i + 1) * SYMBOL] for i in range(k)]
+
+
+def rs_row(esi, k):
+    """Coefficients that produce symbol `esi` from the K source symbols."""
+    if esi < k:
+        return [1 if j == esi else 0 for j in range(k)]
+    return [gf_inv(esi ^ j) for j in range(k)]
+
+
+def rs_symbol(source, esi):
+    k = len(source)
+    out = bytearray(SYMBOL)
+    for j, c in enumerate(rs_row(esi, k)):
+        if c:
+            for t in range(SYMBOL):
+                out[t] ^= gf_mul(c, source[j][t])
+    return bytes(out)
+
+
+def rs_decode(symbols, k, layer_len):
+    """symbols: {esi: bytes}, at least k of them. Gaussian elimination over GF(2^8)."""
+    esis = sorted(symbols)[:k]
+    rows = [rs_row(e, k) + list(symbols[e]) for e in esis]
+    for col in range(k):
+        piv = next(r for r in range(col, k) if rows[r][col])
+        rows[col], rows[piv] = rows[piv], rows[col]
+        inv = gf_inv(rows[col][col])
+        rows[col] = [gf_mul(inv, v) for v in rows[col]]
+        for r in range(k):
+            if r != col and rows[r][col]:
+                f = rows[r][col]
+                rows[r] = [a ^ gf_mul(f, b) for a, b in zip(rows[r], rows[col])]
+    data = b"".join(bytes(row[k:]) for row in rows)
+    return data[:layer_len]
 
 
 def person(name, ed_seed, x_priv):
@@ -159,6 +226,47 @@ def main():
          "expected": {"plaintext": image_plain, "fragment_count": len(image_chunks), "fragments": image_chunks}},
     ])
 
+
+    # STREAM (§5.7): two layers, each a §5.5 image content in AVIF (fixed byte pattern framed
+    # by an ISO-BMFF "ftyp avif" box: the vector covers the layout and the code, not decoding).
+    def avif(width, height, size, seed):
+        box = struct.pack(">I", 20) + b"ftypavif" + bytes(4) + b"avifmif1"
+        return bytes([0x02]) + struct.pack("<BHH", 3, width, height) + box + bytes(
+            (i * seed + 5) % 256 for i in range(size - len(box)))
+
+    layers = [avif(320, 200, 500, 29), avif(1280, 800, 800, 53)]
+    repair = [2, 1]
+    layer_cases, packets = [], []
+    stream_id, burst = 10, []
+    for index, (layer, r) in enumerate(zip(layers, repair)):
+        source = rs_source(layer)
+        k = len(source)
+        symbols = {e: rs_symbol(source, e) for e in range(k + r)}
+        assert all(symbols[e] == source[e] for e in range(k))
+        # any K symbols rebuild the layer: drop the first r source symbols
+        kept = {e: v for e, v in symbols.items() if e >= r}
+        assert rs_decode(kept, k, len(layer)) == layer
+        layer_cases.append({"name": f"layer {index}", "input": {"layer": layer, "repair": r},
+                            "expected": {"k": k, "symbols": [symbols[e] for e in range(k + r)],
+                                         "decode_from_esi": sorted(kept), "decoded": layer}})
+        for e in range(k + r):
+            burst.append(struct.pack("<IBBH", stream_id, (len(layers) - 1) << 4 | index, e, len(layer)) + symbols[e])
+    for i, plain in enumerate(burst):
+        assert len(plain) == 222
+        sealed = seal(key, STREAM, FRAG | ENCRYPTED, a, b, stream_id, plain, [i, len(burst)])
+        packets.append({"name": f"STREAM packet {i + 1} of {len(burst)}",
+                        "input": {"type": STREAM, "flags": FRAG | ENCRYPTED, "src": f"{a:08X}", "dst": f"{b:08X}",
+                                  "msg_id": stream_id, "frag_idx": i, "frag_count": len(burst), "plaintext": plain},
+                        "expected": sealed})
+    nack_plain = struct.pack("<IB", stream_id, 2) + bytes([0, 1])
+    nack = seal(key, ACK, ENCRYPTED, b, a, 9, nack_plain)
+    gf_cases = [{"name": f"mul {x:02x} {y:02x}", "input": {"a": x, "b": y}, "expected": {"product": gf_mul(x, y)}}
+                for x, y in ((0x02, 0x80), (0x53, 0xCA), (0xFF, 0xFF))]
+    gf_cases += [{"name": f"inv {x:02x}", "input": {"a": x}, "expected": {"inverse": gf_inv(x)}} for x in (0x01, 0x02, 0x53)]
+    write("stream.json", "PROTOCOL.md §5.7", gf_cases + layer_cases + packets + [
+        {"name": "NACK: layer 0 done, layer 1 needs 1", "input": {"key": key, "type": ACK, "flags": ENCRYPTED,
+         "src": f"{b:08X}", "dst": f"{a:08X}", "msg_id": 9, "plaintext": nack_plain}, "expected": nack},
+    ])
 
 if __name__ == "__main__":
     main()

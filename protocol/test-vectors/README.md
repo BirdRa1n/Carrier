@@ -17,6 +17,7 @@ nos mesmos vetores, eles conversam.
 | `aead.json` | Nonce, AAD, texto → pacote cifrado (§5.4) | Apps |
 | `fragmentation.json` | Texto longo → fragmentos → remontagem (§5.4, §5.5) | Apps |
 | `content.json` | Conteúdo decifrado de texto e de imagem, e os fragmentos da imagem (§5.5) | Apps |
+| `stream.json` | GF(2⁸), símbolos Reed-Solomon de duas camadas, decodificação, pacotes STREAM cifrados e NACK (§5.7) | Apps |
 
 ## Formato
 
@@ -37,10 +38,11 @@ Bytes sempre em hexadecimal minúsculo, sem separadores.
 - Ao mudar o `PROTOCOL.md`, atualize ou crie os vetores afetados **no mesmo commit**.
 - Os vetores de criptografia devem ser gerados com uma implementação de referência, como a
   libsodium ou a `cryptography` do Python, nunca à mão.
-- *Status:* `identity.json`, `dm-key.json`, `aead.json`, `fragmentation.json` e `content.json` foram gerados por
+- *Status:* `identity.json`, `dm-key.json`, `aead.json`, `fragmentation.json`, `content.json` e `stream.json` foram gerados por
   [`tools/generate_crypto_vectors.py`](tools/generate_crypto_vectors.py), com a biblioteca
   `cryptography` do Python, independente da libsodium usada pelos apps. O app Windows os verifica
-  em `Carrier.Core.Tests`. Os demais arquivos ainda faltam.
+  em `Carrier.Core.Tests`, exceto o `stream.json`, que entra junto com a implementação do §5.7.
+  Os demais arquivos ainda faltam.
 
 ## Como regerar
 

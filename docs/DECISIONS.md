@@ -172,3 +172,22 @@ mediu a qualidade com o SSIMULACRA2 (média de 4 imagens):
   - Repetir o teste com fotos de câmera, que comprimem pior.
   - Definir o tipo de pacote STREAM e o NACK no `protocol/PROTOCOL.md`.
   - Medir a perda real em rajadas nas placas.
+
+## D-016 · STREAM: Reed-Solomon de Cauchy, rajadas com `msg_id` próprio e NACK por quantidade
+**Data:** 2026-12-08 · **Estado:** aceita (especificada no `PROTOCOL.md` §5.7; ainda sem implementação)
+
+Detalha o transporte da D-015.
+- **Código:** Reed-Solomon sistemático com matriz de Cauchy sobre GF(2⁸), e não RaptorQ. Com até
+  256 símbolos por camada (~54 KB), ele cabe nas fotos dos modos e é ótimo: decodifica com
+  exatamente `K` símbolos quaisquer. É simples de implementar igual em C#, Kotlin e Swift, e de
+  conferir por vetores. O RaptorQ (RFC 6330) só compensaria com blocos muito maiores, e não há
+  biblioteca madura para .NET.
+- **Rajadas:** cada rajada usa um `msg_id` novo, e os campos `frag_idx`/`frag_count` numeram os
+  pacotes dela. Assim o nonce nunca se repete, e o firmware deduplica e repassa sem mudança.
+- **NACK:** um ACK com `status = 2` e só a quantidade de símbolos que falta por camada. Como
+  qualquer símbolo novo serve, não é preciso dizer quais se perderam. Pela mesma razão, a ordem
+  de envio não importa, e o entrelaçamento proposto antes deixou de ser necessário.
+- **Alternativas descartadas:**
+  - RaptorQ: mais complexo, e sem ganho nesse tamanho.
+  - Um tipo de pacote NACK separado: o ACK já tem o campo `status`.
+  - `esi` de 16 bits: o limite de 256 símbolos por camada basta para os modos.
