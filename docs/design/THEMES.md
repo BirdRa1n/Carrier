@@ -8,8 +8,8 @@ As propostas visuais estão no canvas
 - **C · Mesh visível**
 - **Configurações**: a tela de troca de tema, em modo escuro
 - **Contatos**: meu código, adicionar contato e números de segurança (Fluent, com ajuste claro/escuro)
-- **Conversas · estados**: sem dispositivo, legendas de entrega e telas vazias (Fluent, com ajuste
-  claro/escuro e um seletor de estado)
+- **Conversas · estados**: sem dispositivo, legendas de entrega, verificação da chave e telas
+  vazias (Fluent, com ajustes de claro/escuro, estado, verificado e diálogo)
 
 ## Regras
 
@@ -142,12 +142,16 @@ destaque do Windows.
 | Introdução | Explica que os códigos são trocados por um canal de confiança e que o número de segurança precisa ser igual nos dois aparelhos |
 | **Meu código** | Sem identidade: cartão com "Criar identidade" (botão de destaque). Com identidade: endereço (8 dígitos hex, fonte monoespaçada), código `carrier:v0:…` somente leitura e botão "Copiar" |
 | **Adicionar contato** | Campos Nome e Código, botão "Adicionar" (desativados sem identidade) e uma linha de resultado (sucesso ou erro) |
-| **Meus contatos** | Um cartão por contato: avatar com iniciais, nome, endereço e número de segurança (8 grupos de 5 dígitos, monoespaçado). Lista vazia: "Nenhum contato ainda." |
+| **Meus contatos** | Um cartão por contato: avatar com iniciais, nome, endereço, número de segurança (8 grupos de 5 dígitos, monoespaçado) e o estado da verificação. Lista vazia: "Nenhum contato ainda." |
 
 ## Estados da tela de Conversas
 
 - **Sem dispositivo:** uma InfoBar de aviso ("Nenhum dispositivo conectado") fica no topo da
   conversa, e o cartão do dispositivo na lista mostra "Nenhum dispositivo" com um ponto de aviso.
+- **Verificação:** o cabeçalho da conversa mostra um cadeado (`CarrierSuccess`) e "Criptografado de
+  ponta a ponta" quando o contato foi verificado; senão, um aviso (`CarrierWarning`) e "Chave não
+  verificada". O botão "Verificar chave" abre um diálogo com o número de segurança em duas linhas
+  de 4 grupos, monoespaçado, e o botão "Os números são iguais" (ou "Remover verificação").
 - **Telas vazias:** com nenhuma conversa aberta, a área da direita mostra ícone, título e uma
   frase, conforme o caso: "Crie sua identidade", "Nenhum contato ainda" ou "Escolha uma conversa".
 - **Legenda sob cada balão** (`CarrierTextSecondary`; falha em `CarrierDanger`):
