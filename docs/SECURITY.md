@@ -29,7 +29,9 @@ Resumo do modelo de segurança do Carrier v0. O formato exato está em
 
 Os contatos são adicionados por QR code ou código em texto. O app mostra o **número de segurança**
 (8 grupos de 5 dígitos), e as duas pessoas comparam pessoalmente. Enquanto não houver
-verificação, a conversa aparece como "não verificada".
+verificação, a conversa aparece como "não verificada". No Windows, o botão "Verificar chave" da
+conversa mostra o número e permite marcar o contato como verificado (ou desfazer a marcação).
+O estado fica salvo com o contato e aparece também em Contatos.
 
 ## Nonces
 
@@ -49,7 +51,8 @@ nunca se repete**. Repetir um nonce com a mesma chave quebra a ChaCha20-Poly1305
 2. **Metadados expostos:** os endereços aparecem em claro.
 3. **BEACON sem assinatura:** um nó pode anunciar endereços falsos. O impacto é só no
    roteamento, não no conteúdo.
-4. **Endereços de 4 bytes:** colisões são raras, mas possíveis.
+4. **Endereços de 4 bytes:** colisões são raras, mas possíveis. O app recusa um contato cujo
+   endereço já seja o seu ou de outro contato e pede um novo código.
 5. **Negação de serviço:** alguém pode transmitir lixo e ocupar o canal. Não há defesa no rádio.
 
 ## Regras para quem contribui (humanos e agents)

@@ -223,15 +223,24 @@
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                     <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind ViewModel.SelectedConversation.Name, Mode=OneWay}" />
                     <StackPanel Orientation="Horizontal" Spacing="6">
-                        <FontIcon FontSize="12" Foreground="{ThemeResource CarrierSuccessBrush}" Glyph="&#xE72E;" />
+                        <FontIcon
+                            FontSize="12"
+                            Foreground="{ThemeResource CarrierSuccessBrush}"
+                            Glyph="&#xE72E;"
+                            Visibility="{x:Bind views:BindHelpers.VisibleWhen(ViewModel.SelectedConversation.IsVerified), Mode=OneWay}" />
+                        <FontIcon
+                            FontSize="12"
+                            Foreground="{ThemeResource CarrierWarningBrush}"
+                            Glyph="&#xE7BA;"
+                            Visibility="{x:Bind views:BindHelpers.CollapsedWhen(ViewModel.SelectedConversation.IsVerified), Mode=OneWay}" />
                         <TextBlock Style="{StaticResource CarrierMetaTextStyle}" Text="{x:Bind ViewModel.SelectedConversation.Subtitle, Mode=OneWay}" />
                     </StackPanel>
                 </StackPanel>
                 <Button
                     Grid.Column="2"
+                    Click="OnVerifyClick"
                     Content="Verificar chave"
-                    IsEnabled="False"
-                    ToolTipService.ToolTip="Comparar o número de segurança (em breve)" />
+                    ToolTipService.ToolTip="Comparar o número de segurança com o contato" />
             </Grid>
 
             <InfoBar

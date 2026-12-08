@@ -4,7 +4,7 @@ App de mensagens do Carrier para Windows 10 (19041+) e Windows 11.
 
 > **Estado:** conecta ao dispositivo pela USB e troca mensagens de texto cifradas de ponta a ponta
 > com outro app pelo rádio (identidade, contatos por código, fragmentação e ACKs). Ainda faltam:
-> imagens, grupos, verificação do número de segurança na conversa, BLE e o banco SQLite.
+> imagens, grupos, BLE e o banco SQLite.
 
 ## Stack
 

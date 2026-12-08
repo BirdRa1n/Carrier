@@ -139,6 +139,7 @@
                                         <Run Text="Número de segurança:" />
                                         <Run FontFamily="Consolas" Text="{x:Bind SafetyNumber}" />
                                     </TextBlock>
+                                    <TextBlock Style="{StaticResource CarrierMetaTextStyle}" Text="{x:Bind VerificationText}" TextWrapping="Wrap" />
                                 </StackPanel>
                             </Grid>
                         </Border>

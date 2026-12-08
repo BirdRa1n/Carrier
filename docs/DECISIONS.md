@@ -112,3 +112,16 @@ instância, para testar duas identidades com duas placas no mesmo PC.
 `SerialStream.ReadAsync` não funciona com o driver do CH340 (cada leitura volta abortada), então o
 `SerialPortLink` lê com chamadas bloqueantes numa thread própria e entrega os bytes por um canal.
 Vale para todos os adaptadores, para ter um caminho só.
+
+## D-013 · Reenvio depois de ACK perdido: o dispositivo entrega cópias repetidas ao app
+**Data:** 2026-12-08 · **Estado:** aceita
+
+Com a deduplicação do §4.3, o dispositivo do destino descartava os fragmentos reenviados quando o
+ACK se perdia. Assim, o app nunca reconfirmava e o remetente terminava com "sem confirmação".
+Agora, uma cópia repetida endereçada ao usuário conectado é entregue ao app (nunca retransmitida).
+O app já ignora cópias na exibição e limita o ACK repetido a um por mensagem a cada tempo de ar
+de um pacote de 255 bytes + 1 s.
+- **Alternativas descartadas:** um campo `retry` no cabeçalho (muda o formato do pacote e o
+  nonce) e um pedido de reconfirmação (um tipo de pacote a mais para o mesmo efeito).
+- **Custo:** cópias que chegam por vários caminhos também sobem pela serial; com mensagens de
+  até 255 bytes e poucos saltos, isso é desprezível.

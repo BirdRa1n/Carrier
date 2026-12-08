@@ -14,7 +14,9 @@ public sealed partial class ConversationViewModel : ObservableObject
 
     public bool IsGroup { get; init; }
 
-    public bool IsVerified { get; init; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Subtitle))]
+    public partial bool IsVerified { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Subtitle))]

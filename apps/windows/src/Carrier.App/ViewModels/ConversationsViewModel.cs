@@ -119,6 +119,13 @@ public sealed partial class ConversationsViewModel : ObservableObject
     {
         foreach (ContactEntry contact in e.NewItems?.OfType<ContactEntry>() ?? [])
         {
+            if (Conversations.FirstOrDefault(c => c.AddressValue == contact.Address) is { } existing)
+            {
+                // Replaced entry, e.g. after the safety number was verified.
+                existing.IsVerified = contact.Verified;
+                continue;
+            }
+
             AddConversation(contact);
         }
 

@@ -16,6 +16,10 @@ public sealed record ContactEntry(string Name, PublicIdentity Identity, string S
     public uint Address => Identity.Address;
 
     public string AddressText => Identity.AddressText;
+
+    public string VerificationText => Verified
+        ? "Verificado: o número de segurança foi comparado."
+        : "Não verificado: compare o número de segurança na conversa.";
 }
 
 /// <summary>
@@ -141,6 +145,12 @@ public sealed partial class MessagingService : ObservableObject, IDisposable
             return "Esse é o seu próprio código.";
         }
 
+        if (identity.Address == Me.Address)
+        {
+            // A 4-byte address collision (PROTOCOL.md §6): packets for one would reach the other.
+            return $"Esse código tem o mesmo endereço que o seu ({identity.AddressText}). Peça um novo código à outra pessoa.";
+        }
+
         if (Contacts.FirstOrDefault(c => c.Address == identity.Address) is { } existing)
         {
             return existing.Identity.Equals(identity)
@@ -158,6 +168,29 @@ public sealed partial class MessagingService : ObservableObject, IDisposable
         _chats.Save();
         AddEntry(record, identity);
         return null;
+    }
+
+    public ContactEntry? FindContact(uint address) => Contacts.FirstOrDefault(c => c.Address == address);
+
+    /// <summary>Records whether the user compared the safety number with this contact.</summary>
+    public void SetVerified(uint address, bool verified)
+    {
+        int index = Contacts.ToList().FindIndex(c => c.Address == address);
+        if (index < 0 || Contacts[index].Verified == verified)
+        {
+            return;
+        }
+
+        ContactEntry entry = Contacts[index];
+        string keys = Convert.ToHexString(entry.Identity.ToBytes());
+        int stored = _chats.Data.Contacts.FindIndex(c => string.Equals(c.PublicKeys, keys, StringComparison.OrdinalIgnoreCase));
+        if (stored >= 0)
+        {
+            _chats.Data.Contacts[stored] = _chats.Data.Contacts[stored] with { Verified = verified };
+            _chats.Save();
+        }
+
+        Contacts[index] = entry with { Verified = verified };
     }
 
     /// <summary>Encrypts and sends <paramref name="text"/>; progress arrives through <see cref="MessageUpdated"/>.</summary>
