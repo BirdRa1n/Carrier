@@ -1,0 +1,55 @@
+# ---------------------------------------------------------------------------
+# Carrier — repository-wide ignore rules
+# Platform-specific rules live next to each project (e.g. apps/windows/.gitignore).
+# ---------------------------------------------------------------------------
+
+# OS
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Editors / IDEs
+.idea/
+*.swp
+*~
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/launch.json
+!.vscode/tasks.json
+
+# Secrets and local configuration (never commit keys or credentials)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+secrets.*
+*.local.json
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Logs and temporary files
+*.log
+*.tmp
+tmp/
+
+# PlatformIO (firmware/)
+.pio/
+.pioenvs/
+.piolibdeps/
+.clang_complete
+.gcc-flags.json
+.ccls
+compile_commands.json
+
+# Python (helper scripts, test-vector generators)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
