@@ -48,7 +48,7 @@ public sealed partial class DeviceService : ObservableObject
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsConnected), nameof(IsDisconnected), nameof(IsBusy), nameof(Title), nameof(StatusText), nameof(ShortStatus), nameof(ConnectButtonText), nameof(DemoBannerText))]
+    [NotifyPropertyChangedFor(nameof(IsConnected), nameof(IsDisconnected), nameof(IsBusy), nameof(Title), nameof(StatusText), nameof(ShortStatus), nameof(ConnectButtonText))]
     public partial DeviceConnectionState State { get; private set; }
 
     [ObservableProperty]
@@ -107,12 +107,36 @@ public sealed partial class DeviceService : ObservableObject
         _ => "Conecte um Carrier pela USB em Configurações.",
     };
 
-    public string DemoBannerText => IsConnected
-        ? "Dispositivo conectado. O envio de mensagens depende da identidade e da criptografia, ainda em desenvolvimento; as conversas são exemplos."
-        : "Nenhum dispositivo conectado. As conversas são exemplos e nada é transmitido.";
-
     public string RadioSummary => (Radio ?? RadioConfig.Default).Summary()
         + (Radio is null ? " (padrão). Todos os nós precisam usar a mesma configuração." : ". Todos os nós precisam usar a mesma configuração.");
+
+    /// <summary>Raised on the serial reader thread for every packet the device delivers.</summary>
+    public event EventHandler<ReceivedPacket>? PacketArrived;
+
+    /// <summary>The connected device as a radio transmitter, or <c>null</c>.</summary>
+    public IRadioTransmitter? Transmitter => _client;
+
+    /// <summary>
+    /// Tells the device which addresses belong to this app (PROTOCOL.md §3.3): the first is the
+    /// user's own, so the device delivers its packets here and does not relay them.
+    /// </summary>
+    public async Task<bool> SetAddressesAsync(IReadOnlyList<uint> addresses)
+    {
+        if (_client is not { } client)
+        {
+            return false;
+        }
+
+        try
+        {
+            await client.SetAddressesAsync(addresses);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or TimeoutException or HostLinkException or InvalidOperationException)
+        {
+            return false;
+        }
+    }
 
     /// <summary>Must be called on the UI thread before connecting.</summary>
     public void Attach(DispatcherQueue dispatcher) => _dispatcher = dispatcher;
@@ -272,6 +296,8 @@ public sealed partial class DeviceService : ObservableObject
 
     private void OnPacketReceived(object? sender, ReceivedPacket packet)
     {
+        PacketArrived?.Invoke(this, packet);
+
         PacketLogEntry entry = ToLogEntry(packet);
         RunOnUi(() =>
         {

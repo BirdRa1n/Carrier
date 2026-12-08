@@ -95,3 +95,20 @@ O app roda como executável comum (`WindowsPackageType=None`, Windows App SDK au
 permite compilar e rodar só com o .NET SDK, sem certificado nem instalação. O TFM é
 `net10.0-windows10.0.26100.0`, exigido pelo CommunityToolkit.WinUI, mas o mínimo continua sendo
 o Windows 10 19041. Reavaliar o MSIX quando houver distribuição (loja, atualização automática).
+
+## D-011 · Histórico em JSON e perfis no app Windows (v0)
+**Data:** 2026-12-08 · **Estado:** aceita
+
+Contatos e mensagens ficam em `chats.json`, reescrito a cada mudança, até existir o
+`Carrier.Storage` com SQLite; com poucas conversas, isso basta e evita uma dependência agora. A
+identidade fica em `identity.json`, protegida com DPAPI, e não no Credential Manager, que limita o
+tamanho e complica cópias de segurança. A opção `--profile <nome>` separa os dados de cada
+instância, para testar duas identidades com duas placas no mesmo PC.
+- **Reavaliar** quando o histórico passar de alguns milhares de mensagens ou quando entrarem imagens.
+
+## D-012 · Leitura serial em thread dedicada
+**Data:** 2026-12-08 · **Estado:** aceita
+
+`SerialStream.ReadAsync` não funciona com o driver do CH340 (cada leitura volta abortada), então o
+`SerialPortLink` lê com chamadas bloqueantes numa thread própria e entrega os bytes por um canal.
+Vale para todos os adaptadores, para ter um caminho só.

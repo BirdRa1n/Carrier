@@ -28,6 +28,7 @@
                 Foreground="{ThemeResource CarrierAccentBrush}"
                 Data="M8,1 A7,7 0 0 1 15,8 L13.5,8 A5.5,5.5 0 0 0 2.5,8 L1,8 A7,7 0 0 1 8,1 Z M8,4.5 A3.5,3.5 0 0 1 11.5,8 L10,8 A2,2 0 0 0 6,8 L4.5,8 A3.5,3.5 0 0 1 8,4.5 Z M8,9.5 A1.5,1.5 0 1 1 8,12.5 A1.5,1.5 0 1 1 8,9.5 Z" />
             <TextBlock
+                x:Name="TitleText"
                 Grid.Column="1"
                 VerticalAlignment="Center"
                 Style="{StaticResource CaptionTextBlockStyle}"

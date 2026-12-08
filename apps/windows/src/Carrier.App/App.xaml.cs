@@ -19,13 +19,17 @@ public partial class App : Application
 
     public static DeviceService Device { get; } = new(Settings);
 
-    public static ConversationsViewModel Conversations { get; } = new(Device);
+    public static MessagingService Messaging { get; } = new(Device);
+
+    public static ConversationsViewModel Conversations { get; } = new(Device, Messaging);
 
     public static MainWindow? MainWindow { get; private set; }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        Device.Attach(DispatcherQueue.GetForCurrentThread());
+        DispatcherQueue dispatcher = DispatcherQueue.GetForCurrentThread();
+        Device.Attach(dispatcher);
+        Messaging.Attach(dispatcher);
 
         MainWindow = new MainWindow();
         MainWindow.Closed += async (_, _) => await Device.DisconnectAsync();

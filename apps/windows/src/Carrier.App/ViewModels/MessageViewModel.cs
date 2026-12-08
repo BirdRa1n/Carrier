@@ -17,6 +17,8 @@ public enum MessageKind
 
 public sealed partial class MessageViewModel : ObservableObject
 {
+    public Guid Id { get; init; }
+
     public required MessageDirection Direction { get; init; }
 
     public MessageKind Kind { get; init; } = MessageKind.Text;

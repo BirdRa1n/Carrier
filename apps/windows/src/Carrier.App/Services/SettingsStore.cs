@@ -32,7 +32,7 @@ public sealed record AppSettings
 internal sealed partial class AppSettingsJsonContext : JsonSerializerContext;
 
 /// <summary>
-/// Persists user preferences as JSON in %LOCALAPPDATA%\Carrier\settings.json
+/// Persists user preferences as JSON in the profile folder (<see cref="AppPaths"/>)
 /// (the app runs unpackaged, so ApplicationData is not available).
 /// </summary>
 public sealed class SettingsStore
@@ -40,7 +40,7 @@ public sealed class SettingsStore
     private readonly string _path;
 
     public SettingsStore()
-        : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Carrier", "settings.json"))
+        : this(AppPaths.File("settings.json"))
     {
     }
 

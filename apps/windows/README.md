@@ -2,8 +2,9 @@
 
 App de mensagens do Carrier para Windows 10 (19041+) e Windows 11.
 
-> **Estado:** primeira versão da interface com o tema Fluent (claro e escuro), em **modo
-> demonstração**: ainda não há conexão com o dispositivo, criptografia nem banco de dados.
+> **Estado:** conecta ao dispositivo pela USB e troca mensagens de texto cifradas de ponta a ponta
+> com outro app pelo rádio (identidade, contatos por código, fragmentação e ACKs). Ainda faltam:
+> imagens, grupos, verificação do número de segurança na conversa, BLE e o banco SQLite.
 
 ## Stack
 
@@ -31,16 +32,20 @@ apps/windows/
 │   ├── Carrier.App/            WinUI 3: Views (XAML), ViewModels, Themes, App.xaml
 │   │   ├── Themes/             Fluent.xaml (Radio.xaml e Mesh.xaml: planejado)
 │   │   ├── Styles/             estilos comuns, só com tokens Carrier*
-│   │   ├── Services/           SettingsStore, ThemeService, DeviceService, SampleData (demonstração)
+│   │   ├── Services/           AppPaths (perfis), SettingsStore, ThemeService, DeviceService,
+│   │   │                       MessagingService, IdentityStore (DPAPI), MessageIdStore, ChatStore
 │   │   ├── ViewModels/         Conversations, Conversation, Message, Settings
 │   │   └── Views/              Conversations, Settings, Network, Contacts
 │   ├── Carrier.Core/           .NET puro, sem UI: protocolo, cripto, fragmentação, ACKs
 │   │   ├── Protocol/           Cobs, Crc16, HostFrame(Reader), HostPayloads, RadioHeader, PacketBudget
 │   │   ├── Link/               IByteLink, HostLinkClient (HELLO, comandos, eventos)
-│   │   ├── Crypto/             (planejado) Identity, ConversationKey, Aead, SafetyNumber
-│   │   └── Messaging/          (planejado) Fragmenter, Reassembler, AckTracker, MsgIdCounter
+│   │   ├── Crypto/             CarrierIdentity, PublicIdentity, Base32, ConversationKey,
+│   │   │                       PacketCipher (AEAD), SafetyNumber
+│   │   └── Messaging/          Messenger (fragmenta, confirma, reenvia), Reassembler,
+│   │                           AckPayload, MessageContent
 │   ├── Carrier.Transport/      SerialPortLink, SerialPortCatalog (BleLink: planejado)
 │   └── Carrier.Storage/        (planejado) SQLite: contatos, conversas, mensagens
+│                               (por enquanto, chats.json no perfil)
 └── tests/
     └── Carrier.Core.Tests/     roda os vetores de teste
 ```
@@ -98,5 +103,29 @@ dotnet test apps/windows/Carrier.sln
 dotnet run --project apps/windows/src/Carrier.App
 ```
 
-A preferência de aparência fica em `%LOCALAPPDATA%\Carrier\settings.json`. Apague o arquivo
-para voltar ao padrão (Fluent, modo Sistema).
+## Dados do app e perfis
+
+Tudo fica em `%LOCALAPPDATA%\Carrier\`:
+
+| Arquivo | Conteúdo |
+|---|---|
+| `settings.json` | Aparência e última porta usada |
+| `identity.json` | Chaves privadas, cifradas com DPAPI (só este usuário do Windows abre) |
+| `msgid.txt` | Contador de `msg_id`, reservado em blocos de 64 antes do uso |
+| `chats.json` | Contatos e histórico de mensagens |
+
+Com `--profile <nome>`, o app usa `%LOCALAPPDATA%\Carrier\profiles\<nome>\` e mostra o nome
+na barra de título. Assim dá para rodar duas identidades no mesmo PC, cada uma com uma placa:
+
+```powershell
+dotnet run --project apps/windows/src/Carrier.App -- --profile alice
+```
+
+```powershell
+dotnet run --project apps/windows/src/Carrier.App -- --profile bob
+```
+
+Em cada janela: Contatos → Criar identidade, copie o código e adicione-o na outra janela;
+depois, em Configurações, conecte cada uma a uma porta COM diferente e converse.
+
+**Apagar `identity.json` destrói a identidade:** os contatos precisarão do seu novo código.

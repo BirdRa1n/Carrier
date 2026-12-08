@@ -10,6 +10,8 @@ public sealed partial class ConversationViewModel : ObservableObject
     /// <summary>User address as shown in the UI (PROTOCOL.md §2), e.g. "A3F2091C".</summary>
     public required string Address { get; init; }
 
+    public uint AddressValue { get; init; }
+
     public bool IsGroup { get; init; }
 
     public bool IsVerified { get; init; }

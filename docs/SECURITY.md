@@ -17,7 +17,8 @@ Resumo do modelo de segurança do Carrier v0. O formato exato está em
 
 - A **identidade** é um par Ed25519 + X25519, gerado no app na criação da conta.
 - A **chave privada** fica só no app:
-  - Windows: protegida com DPAPI (escopo do usuário), em arquivo ou no Credential Manager;
+  - Windows: protegida com DPAPI (escopo do usuário, com entropia própria) no arquivo
+    `identity.json` do perfil;
   - Android: Android Keystore (para envolver a chave);
   - iOS: Keychain.
 - **Chave da conversa direta:** X25519 + HKDF, derivada localmente. Nunca é transmitida.
@@ -35,7 +36,8 @@ verificação, a conversa aparece como "não verificada".
 O nonce vem de `src + msg_id + frag_idx + tipo`. O `msg_id` é um **contador salvo em disco que
 nunca se repete**. Repetir um nonce com a mesma chave quebra a ChaCha20-Poly1305, então:
 
-- o contador é gravado **antes** do envio;
+- o contador é gravado **antes** do envio (o Windows reserva blocos de 64 e grava o fim do bloco
+  antes de usar o primeiro; depois de fechar ou travar, recomeça no fim do bloco);
 - ao restaurar um backup, o contador salta adiante, por exemplo +2³⁰;
 - com a mesma identidade em dois aparelhos, cada aparelho usa uma faixa separada do contador
   (a definir).

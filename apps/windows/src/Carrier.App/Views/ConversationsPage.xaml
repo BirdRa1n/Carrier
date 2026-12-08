@@ -192,6 +192,13 @@
 
         <Rectangle Grid.Column="1" Width="1" Fill="{ThemeResource CarrierBorderBrush}" />
 
+        <views:PlaceholderView
+            Grid.Column="2"
+            Description="{x:Bind ViewModel.EmptyDescription, Mode=OneWay}"
+            Glyph="&#xE8BD;"
+            Title="{x:Bind ViewModel.EmptyTitle, Mode=OneWay}"
+            Visibility="{x:Bind views:BindHelpers.CollapsedWhen(ViewModel.HasSelection), Mode=OneWay}" />
+
         <!-- Conversation -->
         <Grid Grid.Column="2" Visibility="{x:Bind ViewModel.HasSelection, Mode=OneWay}">
             <Grid.RowDefinitions>
@@ -230,11 +237,11 @@
             <InfoBar
                 Grid.Row="1"
                 Margin="20,12,20,0"
-                IsClosable="True"
-                IsOpen="{x:Bind ViewModel.IsDemoMode}"
-                Message="{x:Bind ViewModel.Device.DemoBannerText, Mode=OneWay}"
-                Severity="Informational"
-                Title="Modo demonstração" />
+                IsClosable="False"
+                IsOpen="{x:Bind views:BindHelpers.Not(ViewModel.Device.IsConnected), Mode=OneWay}"
+                Message="As mensagens só saem quando um Carrier estiver conectado pela USB, em Configurações."
+                Severity="Warning"
+                Title="Nenhum dispositivo conectado" />
 
             <ListView
                 x:Name="MessageList"

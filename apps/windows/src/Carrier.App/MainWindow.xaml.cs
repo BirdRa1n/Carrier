@@ -26,6 +26,13 @@ public sealed partial class MainWindow : Window
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "Carrier.ico"));
 
+        if (Services.AppPaths.Profile is { } profile)
+        {
+            // Several profiles can run at once; tell their windows apart.
+            Title = $"Carrier · {profile}";
+            TitleText.Text = Title;
+        }
+
         ResizeToDefault();
 
         NavView.SelectedItem = NavView.MenuItems[0];
