@@ -1,4 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace Carrier.App.ViewModels;
 
@@ -12,11 +14,12 @@ public enum MessageKind
 {
     Text,
     Image,
-    Transfer,
 }
 
 public sealed partial class MessageViewModel : ObservableObject
 {
+    private ImageSource? _image;
+
     public Guid Id { get; init; }
 
     public required MessageDirection Direction { get; init; }
@@ -29,15 +32,28 @@ public sealed partial class MessageViewModel : ObservableObject
     [ObservableProperty]
     public partial string Meta { get; set; } = string.Empty;
 
-    /// <summary>File name for images and transfers.</summary>
-    public string FileName { get; init; } = string.Empty;
+    /// <summary>Full path of the image file, for image messages.</summary>
+    public string? ImagePath { get; init; }
 
-    /// <summary>Transfer progress, 0–100.</summary>
+    /// <summary>Displayed size: the image's own pixels, scaled up to fit a bubble.</summary>
+    public double ImageWidth { get; init; }
+
+    public double ImageHeight { get; init; }
+
+    /// <summary>Loaded on first use, so long histories do not decode every image up front.</summary>
+    public ImageSource? Image => _image ??= ImagePath is { } path && File.Exists(path)
+        ? new BitmapImage(new Uri(path))
+        : null;
+
+    /// <summary>Accessible name of the image, e.g. "Foto de 192 × 144 pixels, 2,9 KB".</summary>
+    public string ImageDescription { get; init; } = string.Empty;
+
+    /// <summary>Transfer progress of an image being sent, 0–100.</summary>
     [ObservableProperty]
     public partial double Progress { get; set; }
 
     [ObservableProperty]
-    public partial string ProgressText { get; set; } = string.Empty;
+    public partial bool IsTransferring { get; set; }
 
     public bool IsOutgoing => Direction == MessageDirection.Outgoing;
 }

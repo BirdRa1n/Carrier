@@ -12,11 +12,11 @@ public sealed partial class MessageTemplateSelector : DataTemplateSelector
 
     public DataTemplate? IncomingImage { get; set; }
 
-    public DataTemplate? OutgoingTransfer { get; set; }
+    public DataTemplate? OutgoingImage { get; set; }
 
     protected override DataTemplate? SelectTemplateCore(object item) => item switch
     {
-        MessageViewModel { Kind: MessageKind.Transfer } => OutgoingTransfer,
+        MessageViewModel { Kind: MessageKind.Image, IsOutgoing: true } => OutgoingImage,
         MessageViewModel { Kind: MessageKind.Image } => IncomingImage,
         MessageViewModel { IsOutgoing: true } => OutgoingText,
         _ => IncomingText,

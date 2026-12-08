@@ -29,6 +29,8 @@ public sealed partial class ConversationsViewModel : ObservableObject
         messaging.Contacts.CollectionChanged += OnContactsChanged;
         messaging.MessageAdded += OnMessageAdded;
         messaging.MessageUpdated += OnMessageUpdated;
+        messaging.SendProgress += OnSendProgress;
+        messaging.ReceiveProgress += OnReceiveProgress;
         messaging.PropertyChanged += OnMessagingPropertyChanged;
 
         ApplyFilter();
@@ -153,6 +155,11 @@ public sealed partial class ConversationsViewModel : ObservableObject
         }
 
         Append(conversation, record);
+        if (!record.Outgoing)
+        {
+            conversation.ReceivingText = string.Empty;
+        }
+
         if (!record.Outgoing && !ReferenceEquals(conversation, SelectedConversation))
         {
             conversation.UnreadCount++;
@@ -169,9 +176,50 @@ public sealed partial class ConversationsViewModel : ObservableObject
 
     private void OnMessageUpdated(object? sender, MessageRecord record)
     {
-        if (_messagesById.TryGetValue(record.Id, out MessageViewModel? message))
+        if (!_messagesById.TryGetValue(record.Id, out MessageViewModel? message))
         {
-            message.Meta = Meta(record);
+            return;
+        }
+
+        if (record.Status == MessageStatus.Sending && message.IsTransferring)
+        {
+            // OnSendProgress keeps the fragment count in the caption.
+            return;
+        }
+
+        message.IsTransferring = false;
+        message.Meta = Meta(record);
+    }
+
+    private void OnSendProgress(object? sender, (Guid Id, int Sent, int ToSend, int Attempt) progress)
+    {
+        if (!_messagesById.TryGetValue(progress.Id, out MessageViewModel? message) || progress.ToSend == 0)
+        {
+            return;
+        }
+
+        int current = Math.Min(progress.Sent + 1, progress.ToSend);
+        string verb = progress.Attempt > 1 ? "Reenviando" : "Enviando";
+        message.IsTransferring = true;
+        message.Progress = 100.0 * progress.Sent / progress.ToSend;
+        message.Meta = $"{verb} pedaço {current} de {progress.ToSend}…";
+    }
+
+    private async void OnReceiveProgress(object? sender, Carrier.Core.Messaging.IncomingProgress progress)
+    {
+        if (Conversations.FirstOrDefault(c => c.AddressValue == progress.From) is not { } conversation)
+        {
+            return;
+        }
+
+        string text = $"Recebendo de {conversation.Name}: pedaço {progress.Received} de {progress.Count}…";
+        conversation.ReceivingText = text;
+
+        // Clear it if the rest never arrives.
+        await Task.Delay(TimeSpan.FromSeconds(60));
+        if (conversation.ReceivingText == text)
+        {
+            conversation.ReceivingText = string.Empty;
         }
     }
 
@@ -196,17 +244,27 @@ public sealed partial class ConversationsViewModel : ObservableObject
 
     private void Append(ConversationViewModel conversation, MessageRecord record)
     {
+        // Small radio images are shown at up to twice their size, within a bubble's width.
+        double scale = record.IsImage ? Math.Min(2.0, ImageBubbleWidth / Math.Max(1, record.ImageWidth)) : 1;
         var message = new MessageViewModel
         {
             Id = record.Id,
             Direction = record.Outgoing ? MessageDirection.Outgoing : MessageDirection.Incoming,
+            Kind = record.IsImage ? MessageKind.Image : MessageKind.Text,
             Text = record.Text,
+            ImagePath = record.ImagePath,
+            ImageWidth = record.ImageWidth * scale,
+            ImageHeight = record.ImageHeight * scale,
+            ImageDescription = record.IsImage
+                ? $"Foto de {record.ImageWidth} × {record.ImageHeight} pixels, {FormatSize(record.ImageBytes)}"
+                : string.Empty,
             Meta = Meta(record),
         };
 
         _messagesById[record.Id] = message;
         conversation.Messages.Add(message);
-        conversation.LastMessage = record.Outgoing ? $"Você: {record.Text}" : record.Text;
+        string summary = record.IsImage ? "Foto" : record.Text;
+        conversation.LastMessage = record.Outgoing ? $"Você: {summary}" : summary;
         conversation.LastActivity = record.Timestamp.ToLocalTime().Date == DateTime.Today
             ? record.Timestamp.ToLocalTime().ToString("HH:mm", Culture)
             : record.Timestamp.ToLocalTime().ToString("dd/MM", Culture);
@@ -235,10 +293,22 @@ public sealed partial class ConversationsViewModel : ObservableObject
         }
     }
 
+    private const double ImageBubbleWidth = 288;
+
+    /// <summary>Size in the UI's style, e.g. "2,9 KB" or "870 B".</summary>
+    public static string FormatSize(int bytes) => bytes < 1024
+        ? $"{bytes} B"
+        : string.Create(Culture, $"{bytes / 1024.0:0.0} KB");
+
     /// <summary>Caption under a bubble, e.g. "14:02 · via 2 saltos · −71 dBm" or "14:03 · Entregue".</summary>
     private static string Meta(MessageRecord record)
     {
         string time = record.Timestamp.ToLocalTime().ToString("HH:mm", Culture);
+        if (record.IsImage)
+        {
+            time = $"{time} · {FormatSize(record.ImageBytes)}";
+        }
+
         if (!record.Outgoing)
         {
             string route = record.Hops switch

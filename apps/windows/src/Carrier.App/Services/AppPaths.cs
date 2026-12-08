@@ -21,6 +21,9 @@ public static class AppPaths
 
     public static string File(string name) => Path.Combine(DataDirectory, name);
 
+    /// <summary>Folder with the images sent and received, created on first use.</summary>
+    public static string MediaDirectory => Directory.CreateDirectory(Path.Combine(DataDirectory, "media")).FullName;
+
     private static string? ReadProfile(string[] args)
     {
         for (int i = 0; i < args.Length - 1; i++)

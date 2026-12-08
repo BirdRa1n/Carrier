@@ -33,6 +33,15 @@ verificação, a conversa aparece como "não verificada". No Windows, o botão "
 conversa mostra o número e permite marcar o contato como verificado (ou desfazer a marcação).
 O estado fica salvo com o contato e aparece também em Contatos.
 
+## Fotos
+
+- O app **recodifica** a foto a partir dos pixels antes de enviar. Assim, saem só os pixels
+  reduzidos: nada de EXIF, GPS, data, modelo da câmera ou nome do arquivo.
+- A foto recebida é salva com um nome aleatório na pasta `media` do perfil. O nome nunca vem do
+  remetente.
+- No v0, o histórico (`chats.json`) e as fotos (`media`) ficam **sem cifra no disco**, protegidos
+  só pelas permissões da conta do Windows. Só a identidade usa DPAPI.
+
 ## Nonces
 
 O nonce vem de `src + msg_id + frag_idx + tipo`. O `msg_id` é um **contador salvo em disco que

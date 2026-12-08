@@ -36,7 +36,24 @@ public sealed record MessageRecord
 
     public bool Outgoing { get; init; }
 
+    /// <summary>The text; empty for an image.</summary>
     public required string Text { get; init; }
+
+    /// <summary>File name of the image in <see cref="AppPaths.MediaDirectory"/>, for image messages.</summary>
+    public string? ImageFile { get; init; }
+
+    public int ImageWidth { get; init; }
+
+    public int ImageHeight { get; init; }
+
+    /// <summary>Size of the encoded image, in bytes.</summary>
+    public int ImageBytes { get; init; }
+
+    [JsonIgnore]
+    public bool IsImage => ImageFile is not null;
+
+    [JsonIgnore]
+    public string? ImagePath => ImageFile is null ? null : Path.Combine(AppPaths.MediaDirectory, ImageFile);
 
     public DateTimeOffset Timestamp { get; init; }
 

@@ -78,11 +78,13 @@ carrier/
 
 **Enviar foto:**
 
-1. O app reduz a foto (160×120, JPEG de baixa qualidade, de 2 a 4 KB).
+1. O app reduz a foto (lado maior de até 192 px, JPEG recodificado sem metadados, alvo de 3 KB) e
+   mostra o custo (pacotes e segundos de rádio) antes de enviar.
 2. Divide em fragmentos de até 222 bytes, todos com o mesmo `msg_id`, e cifra cada um.
 3. O destino confirma com um bitmap dos fragmentos recebidos.
 4. O remetente reenvia só os que faltaram.
-5. A interface mostra o progresso ("pedaço 8 de 15").
+5. A interface mostra o progresso dos dois lados ("Enviando pedaço 8 de 15…", "Recebendo de Ana:
+   pedaço 5 de 15…").
 
 **Primeiro contato:**
 

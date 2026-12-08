@@ -91,43 +91,54 @@
                 <DataTemplate x:DataType="vm:MessageViewModel">
                     <StackPanel HorizontalAlignment="Left" Spacing="4">
                         <Border
-                            Width="220"
-                            Height="150"
-                            Background="{ThemeResource CarrierSurfaceAltBrush}"
+                            Padding="4"
+                            Background="{ThemeResource CarrierBubbleInBrush}"
                             BorderBrush="{ThemeResource CarrierBorderBrush}"
                             BorderThickness="1"
                             CornerRadius="{StaticResource CarrierBubbleInCornerRadius}">
-                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
-                                <FontIcon FontSize="24" Foreground="{ThemeResource CarrierTextSecondaryBrush}" Glyph="&#xE91B;" />
-                                <TextBlock Style="{StaticResource CarrierMetaTextStyle}" Text="{x:Bind FileName}" />
-                            </StackPanel>
+                            <Image
+                                Width="{x:Bind ImageWidth}"
+                                Height="{x:Bind ImageHeight}"
+                                AutomationProperties.Name="{x:Bind ImageDescription}"
+                                Source="{x:Bind Image}"
+                                Stretch="Uniform" />
                         </Border>
                         <TextBlock Margin="4,0" Style="{StaticResource CarrierMetaTextStyle}" Text="{x:Bind Meta, Mode=OneWay}" />
                     </StackPanel>
                 </DataTemplate>
             </views:MessageTemplateSelector.IncomingImage>
 
-            <views:MessageTemplateSelector.OutgoingTransfer>
+            <views:MessageTemplateSelector.OutgoingImage>
                 <DataTemplate x:DataType="vm:MessageViewModel">
-                    <Border
-                        Width="260"
-                        Padding="12"
-                        HorizontalAlignment="Right"
-                        Background="{ThemeResource CarrierSurfaceAltBrush}"
-                        BorderBrush="{ThemeResource CarrierBorderBrush}"
-                        BorderThickness="1"
-                        CornerRadius="{StaticResource CarrierBubbleOutCornerRadius}">
-                        <StackPanel Spacing="8">
-                            <Grid>
-                                <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind FileName}" />
-                                <TextBlock HorizontalAlignment="Right" Style="{StaticResource CarrierMetaTextStyle}" Text="{x:Bind Meta, Mode=OneWay}" />
-                            </Grid>
-                            <ProgressBar Maximum="100" Value="{x:Bind Progress, Mode=OneWay}" />
-                            <TextBlock Style="{StaticResource CarrierMetaTextStyle}" Text="{x:Bind ProgressText, Mode=OneWay}" />
-                        </StackPanel>
-                    </Border>
+                    <StackPanel HorizontalAlignment="Right" Spacing="4">
+                        <Border
+                            Padding="4"
+                            Background="{ThemeResource CarrierBubbleOutBrush}"
+                            CornerRadius="{StaticResource CarrierBubbleOutCornerRadius}">
+                            <StackPanel Spacing="4">
+                                <Image
+                                    Width="{x:Bind ImageWidth}"
+                                    Height="{x:Bind ImageHeight}"
+                                    AutomationProperties.Name="{x:Bind ImageDescription}"
+                                    Source="{x:Bind Image}"
+                                    Stretch="Uniform" />
+                                <ProgressBar
+                                    Margin="4,2,4,4"
+                                    AutomationProperties.Name="Progresso do envio"
+                                    Foreground="{ThemeResource CarrierBubbleOutTextBrush}"
+                                    Maximum="100"
+                                    Visibility="{x:Bind IsTransferring, Mode=OneWay}"
+                                    Value="{x:Bind Progress, Mode=OneWay}" />
+                            </StackPanel>
+                        </Border>
+                        <TextBlock
+                            Margin="4,0"
+                            HorizontalAlignment="Right"
+                            Style="{StaticResource CarrierMetaTextStyle}"
+                            Text="{x:Bind Meta, Mode=OneWay}" />
+                    </StackPanel>
                 </DataTemplate>
-            </views:MessageTemplateSelector.OutgoingTransfer>
+            </views:MessageTemplateSelector.OutgoingImage>
         </views:MessageTemplateSelector>
     </Page.Resources>
 
@@ -287,9 +298,9 @@
                 <Button
                     Height="36"
                     AutomationProperties.Name="Anexar foto"
-                    IsEnabled="False"
+                    Click="OnAttachClick"
                     Style="{StaticResource SubtleButtonStyle}"
-                    ToolTipService.ToolTip="Anexar foto (em breve)">
+                    ToolTipService.ToolTip="Enviar uma foto (reduzida para cerca de 3 KB)">
                     <FontIcon FontSize="16" Glyph="&#xE723;" />
                 </Button>
                 <TextBox
@@ -309,6 +320,12 @@
                     ToolTipService.ToolTip="Enviar (Enter)">
                     <FontIcon FontSize="16" Glyph="&#xE724;" />
                 </Button>
+                <TextBlock
+                    Grid.Row="1"
+                    Grid.Column="1"
+                    HorizontalAlignment="Left"
+                    Style="{StaticResource CarrierMetaTextStyle}"
+                    Text="{x:Bind ViewModel.SelectedConversation.ReceivingText, Mode=OneWay}" />
                 <TextBlock
                     Grid.Row="1"
                     Grid.Column="1"

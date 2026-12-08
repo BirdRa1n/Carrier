@@ -25,6 +25,13 @@ public sealed partial class ConversationViewModel : ObservableObject
     [ObservableProperty]
     public partial string LastMessage { get; set; } = string.Empty;
 
+    /// <summary>"Recebendo de Ana: pedaço 5 de 14…" while a long message arrives; empty otherwise.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsReceiving))]
+    public partial string ReceivingText { get; set; } = string.Empty;
+
+    public bool IsReceiving => ReceivingText.Length > 0;
+
     [ObservableProperty]
     public partial string LastActivity { get; set; } = string.Empty;
 

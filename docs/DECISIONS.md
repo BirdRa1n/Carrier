@@ -125,3 +125,15 @@ de um pacote de 255 bytes + 1 s.
   nonce) e um pedido de reconfirmação (um tipo de pacote a mais para o mesmo efeito).
 - **Custo:** cópias que chegam por vários caminhos também sobem pela serial; com mensagens de
   até 255 bytes e poucos saltos, isso é desprezível.
+
+## D-014 · Fotos: JPEG pequeno, recodificado no app e com confirmação de custo
+**Data:** 2026-12-08 · **Estado:** aceita
+
+O Windows reduz a foto com o Windows Imaging Component, testando do maior para o menor: lado de
+192, 160, 128 e 96 px, com qualidade JPEG de 60% a 20%. Ele usa o primeiro resultado de até 3 KB
+(cerca de 14 pacotes, uns 18 s de rádio em SF9). O envio é sempre JPEG, porque o Windows não
+codifica WebP sem extensões e todo app consegue exibir JPEG. Antes de enviar, um diálogo mostra a
+prévia, o tamanho, os pacotes e os segundos de rádio, já que uma foto ocupa o canal de todos os nós
+por perto.
+- **Alternativas descartadas:** enviar o arquivo original (dezenas de KB, minutos de tempo de ar e
+  metadados expostos) e WebP (melhor compressão, mas sem codificador nativo no Windows).

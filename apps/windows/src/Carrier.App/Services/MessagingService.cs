@@ -52,6 +52,12 @@ public sealed partial class MessagingService : ObservableObject, IDisposable
     /// <summary>The delivery status of a sent message changed.</summary>
     public event EventHandler<MessageRecord>? MessageUpdated;
 
+    /// <summary>Fragments of a sent message went on air: (message id, sent, to send) in this attempt.</summary>
+    public event EventHandler<(Guid Id, int Sent, int ToSend, int Attempt)>? SendProgress;
+
+    /// <summary>A fragmented message from a contact is still arriving.</summary>
+    public event EventHandler<IncomingProgress>? ReceiveProgress;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasIdentity), nameof(AddressText), nameof(ContactCode), nameof(IdentitySummary))]
     public partial PublicIdentity? Me { get; private set; }
@@ -202,7 +208,7 @@ public sealed partial class MessagingService : ObservableObject, IDisposable
         }
 
         OutgoingMessage outgoing = messenger.SendText(to, text);
-        var record = new MessageRecord
+        return Track(new MessageRecord
         {
             Contact = to,
             Outgoing = true,
@@ -211,9 +217,39 @@ public sealed partial class MessagingService : ObservableObject, IDisposable
             MessageId = outgoing.MessageId,
             Status = ToStatus(outgoing.State),
             Detail = outgoing.FailureReason,
-        };
+        });
+    }
 
-        _outgoing[outgoing.MessageId] = record.Id;
+    /// <summary>Saves and sends a prepared JPEG; progress arrives through <see cref="SendProgress"/>.</summary>
+    public MessageRecord SendImage(uint to, PreparedImage image)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        if (_messenger is not { } messenger)
+        {
+            throw new InvalidOperationException("Create an identity before sending.");
+        }
+
+        var content = new ImageContent(ImageMime.Jpeg, image.Width, image.Height, image.Jpeg);
+        OutgoingMessage outgoing = messenger.Send(to, MessageContent.FromImage(content));
+        return Track(new MessageRecord
+        {
+            Contact = to,
+            Outgoing = true,
+            Text = string.Empty,
+            ImageFile = SaveImage(content),
+            ImageWidth = image.Width,
+            ImageHeight = image.Height,
+            ImageBytes = image.Jpeg.Length,
+            Timestamp = DateTimeOffset.Now,
+            MessageId = outgoing.MessageId,
+            Status = ToStatus(outgoing.State),
+            Detail = outgoing.FailureReason,
+        });
+    }
+
+    private MessageRecord Track(MessageRecord record)
+    {
+        _outgoing[record.MessageId] = record.Id;
         _chats.Data.Messages.Add(record);
         _chats.Save();
         MessageAdded?.Invoke(this, record);
@@ -243,6 +279,7 @@ public sealed partial class MessagingService : ObservableObject, IDisposable
         _messenger = new Messenger(identity, _messageIds, KeyFor);
         _messenger.MessageReceived += OnMessageReceived;
         _messenger.DeliveryChanged += OnDeliveryChanged;
+        _messenger.FragmentReceived += (_, progress) => Post(() => ReceiveProgress?.Invoke(this, progress));
         ConnectMessenger();
     }
 
@@ -308,7 +345,9 @@ public sealed partial class MessagingService : ObservableObject, IDisposable
 
     private void OnMessageReceived(object? sender, IncomingMessage message)
     {
-        if (message.Content.Text is not { } text)
+        string? text = message.Content.Text;
+        ImageContent? image = message.Content.Image;
+        if (text is null && image is null)
         {
             return;
         }
@@ -319,7 +358,11 @@ public sealed partial class MessagingService : ObservableObject, IDisposable
             {
                 Contact = message.From,
                 Outgoing = false,
-                Text = text,
+                Text = text ?? string.Empty,
+                ImageFile = image is null ? null : SaveImage(image),
+                ImageWidth = image?.Width ?? 0,
+                ImageHeight = image?.Height ?? 0,
+                ImageBytes = image?.Data.Length ?? 0,
                 Timestamp = message.ReceivedAt.ToLocalTime(),
                 MessageId = message.MessageId,
                 Status = MessageStatus.Received,
@@ -339,12 +382,21 @@ public sealed partial class MessagingService : ObservableObject, IDisposable
             ? $"tentativa {message.Attempt}"
             : message.FailureReason;
 
+        int sent = message.FragmentsSent;
+        int toSend = message.FragmentsToSend;
+        int attempt = message.Attempt;
+
         // Always queued: the first update can fire inside SendText, before the id is mapped.
         Post(() =>
         {
             if (!_outgoing.TryGetValue(message.MessageId, out Guid id))
             {
                 return;
+            }
+
+            if (message.FragmentCount > 1 && status == MessageStatus.Sending)
+            {
+                SendProgress?.Invoke(this, (id, sent, toSend, attempt));
             }
 
             List<MessageRecord> messages = _chats.Data.Messages;
@@ -364,6 +416,13 @@ public sealed partial class MessagingService : ObservableObject, IDisposable
 
             MessageUpdated?.Invoke(this, updated);
         });
+    }
+
+    private static string SaveImage(ImageContent image)
+    {
+        string name = $"{Guid.NewGuid():N}{(image.Mime == ImageMime.WebP ? ".webp" : ".jpg")}";
+        File.WriteAllBytes(Path.Combine(AppPaths.MediaDirectory, name), image.Data);
+        return name;
     }
 
     private void Post(Action action)

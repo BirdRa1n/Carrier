@@ -2,9 +2,9 @@
 
 App de mensagens do Carrier para Windows 10 (19041+) e Windows 11.
 
-> **Estado:** conecta ao dispositivo pela USB e troca mensagens de texto cifradas de ponta a ponta
-> com outro app pelo rádio (identidade, contatos por código, fragmentação e ACKs). Ainda faltam:
-> imagens, grupos, BLE e o banco SQLite.
+> **Estado:** conecta ao dispositivo pela USB e troca mensagens de texto e fotos cifradas de ponta
+> a ponta com outro app pelo rádio (identidade, contatos por código, verificação do número de
+> segurança, fragmentação e ACKs). Ainda faltam: grupos, BLE e o banco SQLite.
 
 ## Stack
 
@@ -113,6 +113,7 @@ Tudo fica em `%LOCALAPPDATA%\Carrier\`:
 | `identity.json` | Chaves privadas, cifradas com DPAPI (só este usuário do Windows abre) |
 | `msgid.txt` | Contador de `msg_id`, reservado em blocos de 64 antes do uso |
 | `chats.json` | Contatos e histórico de mensagens |
+| `media\` | Fotos enviadas e recebidas (JPEG já reduzido), com nomes aleatórios |
 
 Com `--profile <nome>`, o app usa `%LOCALAPPDATA%\Carrier\profiles\<nome>\` e mostra o nome
 na barra de título. Assim dá para rodar duas identidades no mesmo PC, cada uma com uma placa:
