@@ -36,4 +36,18 @@ Bytes sempre em hexadecimal minúsculo, sem separadores.
 - Ao mudar o `PROTOCOL.md`, atualize ou crie os vetores afetados **no mesmo commit**.
 - Os vetores de criptografia devem ser gerados com uma implementação de referência, como a
   libsodium ou a `cryptography` do Python, nunca à mão.
-- *Status:* nenhum vetor gerado ainda.
+- *Status:* `identity.json`, `dm-key.json`, `aead.json` e `fragmentation.json` foram gerados por
+  [`tools/generate_crypto_vectors.py`](tools/generate_crypto_vectors.py), com a biblioteca
+  `cryptography` do Python, independente da libsodium usada pelos apps. O app Windows os verifica
+  em `Carrier.Core.Tests`. Os demais arquivos ainda faltam.
+
+## Como regerar
+
+```powershell
+python -m venv .venv
+.venv\Scripts\pip install cryptography
+.venv\Scripts\python protocol\test-vectors\tools\generate_crypto_vectors.py
+```
+
+As chaves são fixas, então a saída não muda entre execuções. Não regere os vetores para fazer um
+teste passar: se eles mudarem, o protocolo mudou.

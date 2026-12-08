@@ -15,7 +15,7 @@ public sealed class HostLinkException(HostStatus status, string message) : Excep
 /// assigns sequence numbers, matches responses to requests and raises events for
 /// spontaneous device messages. Events are raised on the read-loop thread.
 /// </summary>
-public sealed class HostLinkClient : IAsyncDisposable
+public sealed class HostLinkClient : IRadioTransmitter, IAsyncDisposable
 {
     public const byte SupportedProtocolVersion = 0;
 

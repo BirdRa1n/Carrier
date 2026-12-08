@@ -1,0 +1,27 @@
+{
+  "spec": "PROTOCOL.md §5.3",
+  "protocol_version": 0,
+  "generator": "tools/generate_crypto_vectors.py (Python cryptography)",
+  "cases": [
+    {
+      "name": "alice and bob",
+      "input": {
+        "me": "alice",
+        "them": "bob"
+      },
+      "expected": {
+        "key": "cf0dcb165ad89cfb433fc590460231ec5f59ec1989ce86a9dd038e3fe7e8a6f9"
+      }
+    },
+    {
+      "name": "bob and alice",
+      "input": {
+        "me": "bob",
+        "them": "alice"
+      },
+      "expected": {
+        "key": "cf0dcb165ad89cfb433fc590460231ec5f59ec1989ce86a9dd038e3fe7e8a6f9"
+      }
+    }
+  ]
+}

@@ -175,6 +175,8 @@ O TTL padrão usado pelos apps é **3**, e o máximo é 15.
 ### 5.2 Troca de contato
 
 Fora do rádio: por QR code, ou por texto `carrier:v0:<base32(ed25519_pub || x25519_pub)>`.
+O base32 é o da RFC 4648 (alfabeto `A–Z2–7`), escrito em maiúsculas e **sem** `=` de
+preenchimento (103 caracteres). Quem lê aceita minúsculas e ignora espaços e quebras de linha.
 O **número de segurança** é calculado assim:
 
 1. Monte, para cada pessoa, `ed25519_pub || x25519_pub`, e junte os dois em ordem lexicográfica.
@@ -202,6 +204,11 @@ O **número de segurança** é calculado assim:
 
 Espaço útil por pacote: 255 − 15 (cabeçalho) − 16 (tag) = **224 bytes**, ou **222 bytes** com fragmentação.
 
+**Montagem dos pacotes de um DATA:** se o conteúdo decifrado (§5.5) couber em 224 bytes, vai num
+pacote só, com `flags = ACK_REQ | ENCRYPTED` e sem os campos de fragmento. Caso contrário, é cortado
+em pedaços de 222 bytes (o último pode ser menor), com `flags = ACK_REQ | FRAG | ENCRYPTED` e
+`frag_count = ceil(tamanho / 222)`.
+
 ### 5.5 Conteúdo decifrado de um DATA
 
 Os fragmentos são decifrados um a um e concatenados em ordem. O resultado é:
@@ -218,7 +225,19 @@ Os fragmentos são decifrados um a um e concatenados em ordem. O resultado é:
 ### 5.6 ACK
 
 Conteúdo decifrado: `acked_msg_id u32`, `status u8` (0 = completo, 1 = faltam fragmentos), e, se
-`status = 1`, um bitmap de `ceil(frag_count / 8)` bytes com os fragmentos recebidos (bit `i` = fragmento `i`).
+`status = 1`, um bitmap de `ceil(frag_count / 8)` bytes com os fragmentos recebidos: o fragmento `i`
+é o bit `1 << (i % 8)` do byte `i / 8`.
+
+**Cabeçalho do ACK:** tipo `ACK`, `flags = ENCRYPTED` (sem `ACK_REQ` nem `FRAG`), `src` = quem
+confirma, `dst` = quem mandou o DATA e `msg_id` tirado do **contador de quem confirma** (§5.4). É
+cifrado com a mesma chave da conversa.
+
+**Quando confirmar:**
+
+- ao completar a mensagem, um ACK com `status = 0`;
+- se a mensagem já estava completa (o remetente repetiu porque o ACK se perdeu), outro ACK com `status = 0`;
+- se chegou parte dos fragmentos e o canal ficou em silêncio por um tempo (o Windows usa
+  2 × tempo de ar de um pacote de 255 bytes + 2 s), um ACK com `status = 1` e o bitmap.
 
 O remetente reenvia só os fragmentos ausentes. O tempo de espera pelo ACK é proporcional ao tempo
 de ar estimado × (TTL + 1). Para grupos, ACK não é pedido no v0.
@@ -230,6 +249,11 @@ de ar estimado × (TTL + 1). Para grupos, ACK não é pedido no v0.
 - Colisão de endereços de 4 bytes: rara, mas possível. O app deve detectar a colisão e avisar.
 - O BEACON não é assinado no v0 e revela quem está presente na área.
 - Ainda falta confirmar a frequência e a potência permitidas pela Anatel na faixa de 433 MHz.
+- A deduplicação do §4.3 (10 min) também vale para o dispositivo de destino. Se um ACK se perder, o
+  remetente repete fragmentos que o destino já recebeu, e o dispositivo do destino os descarta antes
+  de entregá-los ao app; o destino não confirma de novo, e o remetente termina com a mensagem
+  "sem confirmação" mesmo ela tendo chegado. Avaliar um `retry u8` no cabeçalho ou um pedido de
+  reconfirmação.
 
 ## Histórico
 
@@ -237,3 +261,4 @@ de ar estimado × (TTL + 1). Para grupos, ACK não é pedido no v0.
 |---|---|---|
 | v0-rascunho | 2026-12-08 | Primeira versão |
 | v0-rascunho | 2026-12-08 | §3.3: 1º endereço de `SET_ADDRESSES` = usuário (não retransmite); os demais = grupos. §4.3: limite de tempo de ar como constante de build (10%); campos do BEACON do nó |
+| v0-rascunho | 2026-12-08 | §5.2: base32 da RFC 4648, maiúsculo e sem preenchimento. §5.4: quando fragmentar. §5.6: ordem dos bits do bitmap, cabeçalho do ACK e quando confirmar. §6: deduplicação × reenvio. Vetores `identity`, `dm-key`, `aead` e `fragmentation` |

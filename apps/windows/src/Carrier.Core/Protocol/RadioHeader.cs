@@ -46,6 +46,60 @@ public sealed record RadioHeader(
         _ => $"0x{Type:X}",
     };
 
+    /// <summary>Default TTL used by apps (PROTOCOL.md §4.3).</summary>
+    public const byte DefaultTtl = 3;
+
+    /// <summary>Header bytes including <c>frag_idx</c> and <c>frag_count</c> when FRAG is set.</summary>
+    public int EncodedLength => IsFragment ? Length + PacketBudget.FragmentFieldsLength : Length;
+
+    /// <summary>Builds the header of a packet the app originates (version 0, no hops yet).</summary>
+    public static RadioHeader Create(
+        RadioPacketType type,
+        RadioPacketOptions flags,
+        uint source,
+        uint destination,
+        uint messageId,
+        byte fragmentIndex = 0,
+        byte fragmentCount = 1,
+        byte ttl = DefaultTtl) =>
+        new(0, (byte)type, flags, ttl, 0, source, destination, messageId, fragmentIndex, fragmentCount);
+
+    /// <summary>Writes the header (and the FRAG fields when present) into <paramref name="destination"/>.</summary>
+    public void WriteTo(Span<byte> destination) => Write(destination, Ttl, Hops);
+
+    /// <summary>
+    /// Writes the AEAD associated data: the header with <c>ttl_hops</c> zeroed, because relays
+    /// change it (PROTOCOL.md §5.4).
+    /// </summary>
+    public void WriteAssociatedData(Span<byte> destination) => Write(destination, 0, 0);
+
+    public byte[] ToBytes()
+    {
+        byte[] bytes = new byte[EncodedLength];
+        WriteTo(bytes);
+        return bytes;
+    }
+
+    private void Write(Span<byte> destination, byte ttl, byte hops)
+    {
+        if (destination.Length < EncodedLength)
+        {
+            throw new ArgumentException("Destination is too small for the radio header.", nameof(destination));
+        }
+
+        destination[0] = (byte)((Version << 4) | (Type & 0x0F));
+        destination[1] = (byte)Flags;
+        destination[2] = (byte)((ttl << 4) | (hops & 0x0F));
+        BinaryPrimitives.WriteUInt32LittleEndian(destination[3..], Source);
+        BinaryPrimitives.WriteUInt32LittleEndian(destination[7..], Destination);
+        BinaryPrimitives.WriteUInt32LittleEndian(destination[11..], MessageId);
+        if (IsFragment)
+        {
+            destination[Length] = FragmentIndex;
+            destination[Length + 1] = FragmentCount;
+        }
+    }
+
     /// <summary>Parses the header; returns <c>null</c> if the packet is too short.</summary>
     public static RadioHeader? TryParse(ReadOnlySpan<byte> packet)
     {

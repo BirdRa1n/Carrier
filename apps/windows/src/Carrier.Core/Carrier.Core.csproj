@@ -10,4 +10,8 @@
     <InternalsVisibleTo Include="Carrier.Core.Tests" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="NSec.Cryptography" Version="26.4.0" />
+  </ItemGroup>
+
 </Project>

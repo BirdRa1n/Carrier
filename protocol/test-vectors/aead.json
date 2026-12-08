@@ -1,0 +1,133 @@
+{
+  "spec": "PROTOCOL.md §4.1, §5.4, §5.5, §5.6",
+  "protocol_version": 0,
+  "generator": "tools/generate_crypto_vectors.py (Python cryptography)",
+  "cases": [
+    {
+      "name": "single DATA text",
+      "input": {
+        "key": "cf0dcb165ad89cfb433fc590460231ec5f59ec1989ce86a9dd038e3fe7e8a6f9",
+        "type": 1,
+        "flags": 5,
+        "ttl": 3,
+        "hops": 0,
+        "src": "83ED2E8D",
+        "dst": "F4E95116",
+        "msg_id": 1,
+        "frag_idx": null,
+        "frag_count": null,
+        "plaintext": "014f6cc3a12c20426f62212054657374652070656c6f204c6f52612e"
+      },
+      "expected": {
+        "nonce": "8d2eed830100000000010000",
+        "aad": "0105008d2eed831651e9f401000000",
+        "packet": "0105308d2eed831651e9f401000000727dae44953b85565e033f8df1c0e47ed18f56060db49bbe0a8089222d38239737c4bde91786073153b4b582"
+      }
+    },
+    {
+      "name": "ACK complete",
+      "input": {
+        "key": "cf0dcb165ad89cfb433fc590460231ec5f59ec1989ce86a9dd038e3fe7e8a6f9",
+        "type": 2,
+        "flags": 4,
+        "ttl": 3,
+        "hops": 0,
+        "src": "F4E95116",
+        "dst": "83ED2E8D",
+        "msg_id": 7,
+        "frag_idx": null,
+        "frag_count": null,
+        "plaintext": "0100000000"
+      },
+      "expected": {
+        "nonce": "1651e9f40700000000020000",
+        "aad": "0204001651e9f48d2eed8307000000",
+        "packet": "0204301651e9f48d2eed83070000009b5c20c6754c32068d11ef72ed2cebce9bde46bbb7"
+      }
+    },
+    {
+      "name": "ACK partial (fragments 0 and 2 of 3)",
+      "input": {
+        "key": "cf0dcb165ad89cfb433fc590460231ec5f59ec1989ce86a9dd038e3fe7e8a6f9",
+        "type": 2,
+        "flags": 4,
+        "ttl": 3,
+        "hops": 0,
+        "src": "F4E95116",
+        "dst": "83ED2E8D",
+        "msg_id": 8,
+        "frag_idx": null,
+        "frag_count": null,
+        "plaintext": "020000000105"
+      },
+      "expected": {
+        "nonce": "1651e9f40800000000020000",
+        "aad": "0204001651e9f48d2eed8308000000",
+        "packet": "0204301651e9f48d2eed8308000000f9087a1dc9798db68ba42182da967c2c3c79ca4d5567"
+      }
+    },
+    {
+      "name": "DATA fragment 1 of 3",
+      "input": {
+        "key": "cf0dcb165ad89cfb433fc590460231ec5f59ec1989ce86a9dd038e3fe7e8a6f9",
+        "type": 1,
+        "flags": 7,
+        "ttl": 3,
+        "hops": 0,
+        "src": "83ED2E8D",
+        "dst": "F4E95116",
+        "msg_id": 2,
+        "frag_idx": 0,
+        "frag_count": 3,
+        "plaintext": "014d656e736167656d206c6f6e6761207061726120746573746172206120667261676d656e7461c3a7c3a36f2e204d656e736167656d206c6f6e6761207061726120746573746172206120667261676d656e7461c3a7c3a36f2e204d656e736167656d206c6f6e6761207061726120746573746172206120667261676d656e7461c3a7c3a36f2e204d656e736167656d206c6f6e6761207061726120746573746172206120667261676d656e7461c3a7c3a36f2e204d656e736167656d206c6f6e6761207061726120746573746172206120667261676d656e7461c3a7c3"
+      },
+      "expected": {
+        "nonce": "8d2eed830200000000010000",
+        "aad": "0107008d2eed831651e9f4020000000003",
+        "packet": "0107308d2eed831651e9f40200000000036f4bfd59f6e6c4d2a9ac42dcf4cdc9923958fa00e6dfee489c7f163c9e44fbc518c5661c78653a55fe306b64c0fa77862002255e720cfd1169af8f86ccfe16587fb215be93539e8ea5e33e763c3ed466e63f73099c01858239da6cbb2434978388478c1e4ec458cdf51c0b59e4a0924af7ed00a37741c37c983e6e91e04c8299feb2f349fdf250e462ebe7632eeeae777c76c67fdbe79cfff2050aee3ac1979aba9c215bfe946d8c647c603559d54675e4953314d6b7d7d2bc8f8c7682ac26219818f4e4ae50aac42c2c53067ee9ba9132f6999024169cc4329953c4e3f51165405bf44d24ed63e22d2bf64de68b"
+      }
+    },
+    {
+      "name": "DATA fragment 2 of 3",
+      "input": {
+        "key": "cf0dcb165ad89cfb433fc590460231ec5f59ec1989ce86a9dd038e3fe7e8a6f9",
+        "type": 1,
+        "flags": 7,
+        "ttl": 3,
+        "hops": 0,
+        "src": "83ED2E8D",
+        "dst": "F4E95116",
+        "msg_id": 2,
+        "frag_idx": 1,
+        "frag_count": 3,
+        "plaintext": "a36f2e204d656e736167656d206c6f6e6761207061726120746573746172206120667261676d656e7461c3a7c3a36f2e204d656e736167656d206c6f6e6761207061726120746573746172206120667261676d656e7461c3a7c3a36f2e204d656e736167656d206c6f6e6761207061726120746573746172206120667261676d656e7461c3a7c3a36f2e204d656e736167656d206c6f6e6761207061726120746573746172206120667261676d656e7461c3a7c3a36f2e204d656e736167656d206c6f6e6761207061726120746573746172206120667261676d656e7461"
+      },
+      "expected": {
+        "nonce": "8d2eed830200000001010000",
+        "aad": "0107008d2eed831651e9f4020000000103",
+        "packet": "0107308d2eed831651e9f40200000001038868f5cdd54b97073eb44d356a6ef61ef6ee65fb549c210a87769aa67140dcad45ebf4cec84e58657a5b95435684e0ac82232d372408f640918deff105cc15cbefeb4f30865d27983648416b9c8b5c879d12e661d257218897662b5a2b65b440fc434be824e759d15a8242810c50bad8848802a3b2cabdee279b3ec0e0444cb3fb3bfe70ad0358dbde59e3ca361a7719c71b15e4d6a3b63ccf639f6460d33efae76b6bbdc729a585ae35d892580e11f131f38828372528c6ebe3a01233e1ba8985212588f4acdc5315d3651a040f3721f463e1f11fd3802b06f720e96e3348942380e986fd7f4703c6a89fd02098"
+      }
+    },
+    {
+      "name": "DATA fragment 3 of 3",
+      "input": {
+        "key": "cf0dcb165ad89cfb433fc590460231ec5f59ec1989ce86a9dd038e3fe7e8a6f9",
+        "type": 1,
+        "flags": 7,
+        "ttl": 3,
+        "hops": 0,
+        "src": "83ED2E8D",
+        "dst": "F4E95116",
+        "msg_id": 2,
+        "frag_idx": 2,
+        "frag_count": 3,
+        "plaintext": "c3a7c3a36f2e204d656e736167656d206c6f6e6761207061726120746573746172206120667261676d656e7461c3a7c3a36f2e204d656e736167656d206c6f6e6761207061726120746573746172206120667261676d656e7461c3a7c3a36f2e20"
+      },
+      "expected": {
+        "nonce": "8d2eed830200000002010000",
+        "aad": "0107008d2eed831651e9f4020000000203",
+        "packet": "0107308d2eed831651e9f402000000020320a0e02c159ac77653993af55d7f06680c73147abc3a4299d353465e8592f4a68aaf3fb83c2330d158a7ea8332aa310bdd3812a8e17f77dcafc2e418a201619122520cd84e26abfcc215b63edcf9843c7317bf35789d23b01c031602ae7afffbd55c3e93ed60d1ab987c07e28d908c9968"
+      }
+    }
+  ]
+}
