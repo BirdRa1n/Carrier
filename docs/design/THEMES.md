@@ -8,6 +8,8 @@ As propostas visuais estão no canvas
 - **C · Mesh visível**
 - **Configurações**: a tela de troca de tema, em modo escuro
 - **Contatos**: meu código, adicionar contato e números de segurança (Fluent, com ajuste claro/escuro)
+- **Fotos**: balões de foto, progresso do envio e do recebimento e o diálogo de custo (Fluent, com
+  ajustes de claro/escuro, enviando e diálogo)
 - **Conversas · estados**: sem dispositivo, legendas de entrega, verificação da chave e telas
   vazias (Fluent, com ajustes de claro/escuro, estado, verificado e diálogo)
 
@@ -164,3 +166,17 @@ destaque do Windows.
 | Confirmado | `Entregue` |
 | Sem ACK após todas as tentativas | `Sem confirmação de entrega` |
 | Falha local | `Não enviada: <motivo>` |
+
+## Fotos na conversa
+
+- **Balão de foto:** a imagem ocupa o balão (fundo `CarrierBubbleIn` ou `CarrierBubbleOut`, com
+  4 px de margem), mostrada em até 2× o tamanho real e no máximo 288 px de largura. A legenda
+  inclui o tamanho: `14:02 · 2,6 KB · via 2 saltos · −108 dBm`.
+- **Enviando:** uma barra de progresso fina dentro do balão enviado, na cor `CarrierBubbleOutText`,
+  e a legenda `Enviando pedaço 8 de 14…` (`Reenviando pedaço 1 de 2…` quando faltam fragmentos).
+  Ao terminar, volta à legenda de entrega.
+- **Recebendo:** abaixo do campo de mensagem, à esquerda, aparece `Recebendo de Ana: pedaço 5 de
+  14…` (`CarrierTextSecondary`) enquanto uma mensagem longa chega.
+- **Confirmação:** o botão de clipe abre o seletor de arquivos e, depois, um diálogo "Enviar foto
+  para Ana?" com a prévia reduzida, as dimensões, o tamanho, os pacotes e os segundos de rádio, e os
+  botões Enviar (destaque) e Cancelar.
