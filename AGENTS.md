@@ -66,5 +66,5 @@ Atualize esta tabela quando os projetos existirem ou os comandos mudarem.
 
 ## Hardware de teste disponível
 
-- WeMos D1 R1 (ESP8266) + Ra-01 (pinagem em `hardware/WIRING.md`);
+- WeMos D1 R2 (ESP8266, marcação estilo D1 mini) + Ra-01 (pinagem em `hardware/WIRING.md`);
 - ESP32 + Ra-01.

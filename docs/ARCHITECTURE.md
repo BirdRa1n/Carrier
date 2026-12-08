@@ -58,7 +58,7 @@ carrier/
 ├── firmware/
 │   ├── common/         biblioteca PlatformIO compartilhada (enquadramento, cabeçalho, mesh)
 │   ├── esp32/          serial + BLE
-│   └── esp8266/        só serial (WeMos D1 R1)
+│   └── esp8266/        só serial (WeMos D1 R1 ou R2)
 ├── protocol/
 │   ├── PROTOCOL.md     fonte da verdade dos formatos
 │   └── test-vectors/   vetores que todos os apps e o firmware precisam passar
