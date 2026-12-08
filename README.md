@@ -12,7 +12,7 @@ perto repassam as mensagens uns dos outros sem conseguir lê-las.
 |---|---|
 | Protocolo v0 | Rascunho ([protocol/PROTOCOL.md](protocol/PROTOCOL.md)) |
 | Design do app Windows | 3 propostas + tela de Configurações ([canvas](https://claude.ai/artifact/DLbeSNyJvjiRkwxd5PiK7q)). Padrão: Fluent |
-| App Windows | Não iniciado ([apps/windows](apps/windows/README.md)) |
+| App Windows | Interface Fluent (claro/escuro) em modo demonstração ([apps/windows](apps/windows/README.md)) |
 | Firmware ESP32/ESP8266 | Em andamento ([firmware](firmware/)) |
 | Apps Android/iOS | Futuro |
 

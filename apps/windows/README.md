@@ -2,16 +2,17 @@
 
 App de mensagens do Carrier para Windows 10 (19041+) e Windows 11.
 
-> **Estado:** ainda não iniciado. Este arquivo descreve como o app deve ser montado.
+> **Estado:** primeira versão da interface com o tema Fluent (claro e escuro), em **modo
+> demonstração**: ainda não há conexão com o dispositivo, criptografia nem banco de dados.
 
 ## Stack
 
 | Item | Escolha |
 |---|---|
-| UI | WinUI 3 (Windows App SDK 1.6+), XAML |
-| Linguagem | C# / .NET 8+ (TFM `net8.0-windows10.0.19041.0`) |
+| UI | WinUI 3 (Windows App SDK 2.7), XAML, app não empacotado |
+| Linguagem | C# / .NET 10 (TFM `net10.0-windows10.0.26100.0`, mínimo Windows 10 19041) |
 | MVVM | CommunityToolkit.Mvvm |
-| Controles extras | CommunityToolkit.WinUI |
+| Controles extras | CommunityToolkit.WinUI (SettingsControls) |
 | Serial | `System.IO.Ports` |
 | BLE | `Windows.Devices.Bluetooth` (WinRT) |
 | Criptografia | NSec.Cryptography (libsodium) |
@@ -19,20 +20,26 @@ App de mensagens do Carrier para Windows 10 (19041+) e Windows 11.
 | Chaves | DPAPI (`ProtectedData`, escopo do usuário) |
 | Testes | xUnit, com os vetores de `protocol/test-vectors/` |
 
-## Estrutura planejada
+## Estrutura
+
+As pastas marcadas com *(planejado)* ainda não existem.
 
 ```
 apps/windows/
 ├── Carrier.sln
 ├── src/
 │   ├── Carrier.App/            WinUI 3: Views (XAML), ViewModels, Themes, App.xaml
-│   │   └── Themes/             Fluent.xaml, Radio.xaml, Mesh.xaml, Fonts/
+│   │   ├── Themes/             Fluent.xaml (Radio.xaml e Mesh.xaml: planejado)
+│   │   ├── Styles/             estilos comuns, só com tokens Carrier*
+│   │   ├── Services/           SettingsStore, ThemeService, SampleData (demonstração)
+│   │   ├── ViewModels/         Conversations, Conversation, Message, Settings
+│   │   └── Views/              Conversations, Settings, Network, Contacts
 │   ├── Carrier.Core/           .NET puro, sem UI: protocolo, cripto, fragmentação, ACKs
-│   │   ├── Protocol/           Cobs, Crc16, HostFrame, RadioPacket
-│   │   ├── Crypto/             Identity, ConversationKey, Aead, SafetyNumber
-│   │   └── Messaging/          Fragmenter, Reassembler, AckTracker, MsgIdCounter
-│   ├── Carrier.Transport/      ISerialLink, SerialPortLink, BleLink
-│   └── Carrier.Storage/        SQLite: contatos, conversas, mensagens
+│   │   ├── Protocol/           Cobs, Crc16, HostFrame, PacketBudget (RadioPacket: planejado)
+│   │   ├── Crypto/             (planejado) Identity, ConversationKey, Aead, SafetyNumber
+│   │   └── Messaging/          (planejado) Fragmenter, Reassembler, AckTracker, MsgIdCounter
+│   ├── Carrier.Transport/      (planejado) ISerialLink, SerialPortLink, BleLink
+│   └── Carrier.Storage/        (planejado) SQLite: contatos, conversas, mensagens
 └── tests/
     └── Carrier.Core.Tests/     roda os vetores de teste
 ```
@@ -59,15 +66,15 @@ referência ao portar para Kotlin e Swift.
 - **Barra de título:** `ExtendsContentIntoTitleBar = true`. Atualize as cores dos botões do
   `AppWindow.TitleBar` a cada troca de modo.
 - **Fundo:** `MicaBackdrop` no Fluent; cor sólida no Rádio e no Mesh.
-- **Persistência:** `ApplicationData.Current.LocalSettings` (app empacotado) ou JSON em
-  `%LOCALAPPDATA%\Carrier` (não empacotado).
+- **Persistência:** JSON em `%LOCALAPPDATA%\Carrier\settings.json` (o app roda sem empacotamento
+  MSIX, então `ApplicationData` não está disponível).
 - **Fontes** (Inter, JetBrains Mono, Manrope): ficam em `Themes/Fonts/` e são referenciadas por
   `ms-appx:///Themes/Fonts/Arquivo.ttf#Nome`.
 
-## Como rodar (quando existir)
+## Como rodar
 
-Requisitos: Visual Studio 2022 com a carga de trabalho "Desenvolvimento de aplicativos do
-Windows", ou o .NET SDK 8+ com o Windows App SDK.
+Requisitos: .NET SDK 10. O Visual Studio 2022/2026, com a carga de trabalho "Desenvolvimento
+de aplicativos do Windows", é opcional e serve para editar o XAML com Hot Reload.
 
 ```powershell
 dotnet build apps/windows/Carrier.sln
@@ -76,3 +83,10 @@ dotnet build apps/windows/Carrier.sln
 ```powershell
 dotnet test apps/windows/Carrier.sln
 ```
+
+```powershell
+dotnet run --project apps/windows/src/Carrier.App
+```
+
+A preferência de aparência fica em `%LOCALAPPDATA%\Carrier\settings.json`. Apague o arquivo
+para voltar ao padrão (Fluent, modo Sistema).

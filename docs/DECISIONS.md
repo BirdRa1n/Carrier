@@ -16,7 +16,7 @@ Apple em Swift/SwiftUI.
 - **Consequência:** o protocolo, a criptografia e a fragmentação serão implementados três vezes. Isso
   é mitigado por D-005.
 
-## D-002 · Windows: WinUI 3 (Windows App SDK) + C# / .NET 8 ou mais recente
+## D-002 · Windows: WinUI 3 (Windows App SDK) + C# / .NET 10
 **Data:** 2026-12-08 · **Estado:** aceita
 
 | Necessidade | Solução |
@@ -87,3 +87,11 @@ nativo de verdade, mantêm as chaves no app e economizam energia.
 
 Os documentos, comentários de alto nível e textos da interface ficam em pt-BR. Identificadores,
 nomes de arquivos de código e mensagens de commit ficam em inglês.
+
+## D-010 · App Windows sem empacotamento MSIX, por enquanto
+**Data:** 2026-12-08 · **Estado:** aceita
+
+O app roda como executável comum (`WindowsPackageType=None`, Windows App SDK autocontido). Isso
+permite compilar e rodar só com o .NET SDK, sem certificado nem instalação. O TFM é
+`net10.0-windows10.0.26100.0`, exigido pelo CommunityToolkit.WinUI, mas o mínimo continua sendo
+o Windows 10 19041. Reavaliar o MSIX quando houver distribuição (loja, atualização automática).
