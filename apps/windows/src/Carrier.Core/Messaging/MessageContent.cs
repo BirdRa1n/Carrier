@@ -17,6 +17,7 @@ public enum ImageMime : byte
 {
     Jpeg = 1,
     WebP = 2,
+    Avif = 3,
 }
 
 /// <summary>An image message: its encoding, size in pixels and the encoded file bytes.</summary>

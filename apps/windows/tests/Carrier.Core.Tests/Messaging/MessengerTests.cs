@@ -252,6 +252,125 @@ public sealed class MessengerTests : IDisposable
         Assert.False(received);
     }
 
+    [Fact]
+    public async Task Stream_photo_arrives_as_preview_then_full_and_is_confirmed()
+    {
+        (StreamLayer preview, StreamLayer full) = StreamLayers();
+        var received = new List<IncomingMessage>();
+        Task<IncomingMessage> fullReceived = NextFull(_bobMessenger, received);
+        Task<OutgoingMessage> settled = Settled(_aliceMessenger);
+
+        OutgoingMessage message = _aliceMessenger.SendStream(_bob.Address, [preview, full]);
+
+        IncomingMessage incoming = await fullReceived.WaitAsync(Wait);
+        Assert.True(message.IsStream);
+        Assert.Equal(message.MessageId, incoming.MessageId);
+        Assert.Equal(full.Content.Encode(), incoming.Content.Encode());
+        Assert.Equal(DeliveryState.Delivered, (await settled.WaitAsync(Wait)).State);
+        lock (received)
+        {
+            Assert.All(received.Where(m => m.IsPreview), m => Assert.Equal(preview.Content.Encode(), m.Content.Encode()));
+        }
+
+        List<byte[]> stream = _air.Sent.Where(p => p[0] == (byte)RadioPacketType.Stream).ToList();
+        Assert.All(stream, p => Assert.Equal(PacketBudget.MaxPacketLength, p.Length));
+    }
+
+    [Theory]
+    [InlineData(0.10)]
+    [InlineData(0.30)]
+    public async Task Stream_photo_completes_despite_random_loss(double loss)
+    {
+        (StreamLayer preview, StreamLayer full) = StreamLayers();
+        var random = new Random(7);
+        _air.Drop = p =>
+        {
+            lock (random)
+            {
+                return random.NextDouble() < loss;
+            }
+        };
+        Task<IncomingMessage> fullReceived = NextFull(_bobMessenger, []);
+        Task<OutgoingMessage> settled = Settled(_aliceMessenger);
+
+        _aliceMessenger.SendStream(_bob.Address, [preview, full]);
+
+        Assert.Equal(full.Content.Encode(), (await fullReceived.WaitAsync(Wait)).Content.Encode());
+        Assert.Equal(DeliveryState.Delivered, (await settled.WaitAsync(Wait)).State);
+    }
+
+    [Fact]
+    public async Task Stream_skips_the_preview_when_the_full_layer_decodes_first()
+    {
+        (StreamLayer preview, StreamLayer full) = StreamLayers();
+        _air.Drop = p => p[0] == (byte)RadioPacketType.Stream
+            && PacketCipher.TryOpen(p, _bobKey, out _, out byte[]? plain)
+            && StreamSymbol.TryDecode(plain!)!.Layer == 0;
+        var received = new List<IncomingMessage>();
+        Task<IncomingMessage> fullReceived = NextFull(_bobMessenger, received);
+        Task<OutgoingMessage> settled = Settled(_aliceMessenger);
+
+        _aliceMessenger.SendStream(_bob.Address, [preview, full]);
+
+        await fullReceived.WaitAsync(Wait);
+        Assert.Equal(DeliveryState.Delivered, (await settled.WaitAsync(Wait)).State);
+        lock (received)
+        {
+            Assert.Single(received);
+        }
+    }
+
+    [Fact]
+    public async Task Stream_receiver_asks_for_the_missing_symbol_count()
+    {
+        (StreamLayer preview, StreamLayer full) = StreamLayers(repair: 0);
+        int dropped = 0;
+        _air.Drop = p => p[0] == (byte)RadioPacketType.Stream
+            && PacketCipher.TryOpen(p, _bobKey, out _, out byte[]? plain)
+            && StreamSymbol.TryDecode(plain!)!.Layer == 1
+            && Interlocked.Increment(ref dropped) <= 3;
+        Task<IncomingMessage> fullReceived = NextFull(_bobMessenger, []);
+
+        _aliceMessenger.SendStream(_bob.Address, [preview, full]);
+
+        await fullReceived.WaitAsync(Wait);
+        AckPayload nack = _air.Sent
+            .Where(p => p[0] == (byte)RadioPacketType.Ack)
+            .Select(p => PacketCipher.TryOpen(p, _aliceKey, out _, out byte[]? plain) ? AckPayload.TryDecode(plain!) : null)
+            .First(a => a is { Status: AckPayload.StatusStreamNeed })!;
+        Assert.Equal(new byte[] { 0, 3 }, nack.Need);
+    }
+
+    private static (StreamLayer Preview, StreamLayer Full) StreamLayers(double repair = 0.25)
+    {
+        var random = new Random(3);
+        byte[] small = new byte[1500];
+        byte[] large = new byte[9000];
+        random.NextBytes(small);
+        random.NextBytes(large);
+        return (
+            new StreamLayer(MessageContent.FromImage(new ImageContent(ImageMime.Avif, 320, 200, small)), repair * 2),
+            new StreamLayer(MessageContent.FromImage(new ImageContent(ImageMime.Avif, 1280, 800, large)), repair));
+    }
+
+    private static Task<IncomingMessage> NextFull(Messenger messenger, List<IncomingMessage> all)
+    {
+        var tcs = new TaskCompletionSource<IncomingMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        messenger.MessageReceived += (_, m) =>
+        {
+            lock (all)
+            {
+                all.Add(m);
+            }
+
+            if (!m.IsPreview)
+            {
+                tcs.TrySetResult(m);
+            }
+        };
+        return tcs.Task;
+    }
+
     public void Dispose()
     {
         _aliceMessenger.Dispose();

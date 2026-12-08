@@ -1,5 +1,6 @@
 using Carrier.Core.Crypto;
 using Carrier.Core.Link;
+using Carrier.Core.Messaging.Erasure;
 using Carrier.Core.Protocol;
 
 namespace Carrier.Core.Messaging;
@@ -49,7 +50,13 @@ public sealed class OutgoingMessage(uint to, uint messageId, MessageContent cont
 
     /// <summary>Fragments the current attempt transmits: all of them at first, then only the missing ones.</summary>
     public int FragmentsToSend { get; internal set; }
+
+    /// <summary>Sent as a layered STREAM (PROTOCOL.md §5.7); <see cref="Content"/> is the top layer.</summary>
+    public bool IsStream { get; init; }
 }
+
+/// <summary>One layer of a STREAM photo: its §5.5 content and the share of repair symbols to add.</summary>
+public sealed record StreamLayer(MessageContent Content, double Repair);
 
 /// <summary>Progress of a fragmented message that is still arriving.</summary>
 public sealed record IncomingProgress(uint From, uint MessageId, int Received, int Count);
@@ -62,7 +69,13 @@ public sealed record IncomingMessage(
     int Hops,
     short Rssi,
     double Snr,
-    DateTimeOffset ReceivedAt);
+    DateTimeOffset ReceivedAt,
+    int Layer = 0,
+    int LayerCount = 1)
+{
+    /// <summary>A lower STREAM layer (a preview); a later message with the same id replaces it.</summary>
+    public bool IsPreview => Layer < LayerCount - 1;
+}
 
 /// <summary>
 /// End-to-end messaging over the radio (PROTOCOL.md §5): encrypts and fragments outgoing
@@ -83,6 +96,7 @@ public sealed class Messenger : IDisposable
     private readonly Lock _gate = new();
     private readonly Reassembler _reassembler = new();
     private readonly Dictionary<uint, (uint To, TaskCompletionSource<AckPayload> Ack)> _awaitingAcks = [];
+    private readonly Dictionary<(uint Source, uint StreamId), IncomingStream> _streams = [];
     private readonly SemaphoreSlim _radio = new(1, 1);
     private TimeSpan? _ackTimeout;
     private TimeSpan? _fragmentGap;
@@ -160,6 +174,41 @@ public sealed class Messenger : IDisposable
         return message;
     }
 
+    /// <summary>
+    /// Sends a photo as a layered STREAM (PROTOCOL.md §5.7): each layer is split into symbols of a
+    /// Cauchy Reed-Solomon code, sent in bursts without per-packet ACKs; the receiver asks once
+    /// for the number of symbols it still needs.
+    /// </summary>
+    public OutgoingMessage SendStream(uint to, IReadOnlyList<StreamLayer> layers)
+    {
+        ArgumentNullException.ThrowIfNull(layers);
+        if (layers.Count is 0 or > StreamSymbol.MaxLayers)
+        {
+            throw new ArgumentException($"A stream has 1 to {StreamSymbol.MaxLayers} layers.", nameof(layers));
+        }
+
+        ConversationKey key = _keyFor(to) ?? throw new InvalidOperationException($"No conversation key for {to:X8}.");
+        var prepared = new OutgoingLayer[layers.Count];
+        for (int i = 0; i < layers.Count; i++)
+        {
+            byte[] data = layers[i].Content.Encode();
+            if (data.Length > CauchyCode.MaxLayerLength)
+            {
+                throw new ArgumentException($"Layer {i} has {data.Length} bytes; the limit is {CauchyCode.MaxLayerLength}.", nameof(layers));
+            }
+
+            byte[][] source = CauchyCode.SourceSymbols(data);
+            int repair = Math.Clamp((int)Math.Ceiling(source.Length * layers[i].Repair), 0, CauchyCode.MaxSymbols - source.Length);
+            prepared[i] = new OutgoingLayer(data.Length, source, source.Length + repair);
+        }
+
+        uint streamId = _ids.Allocate();
+        int firstBurst = prepared.Sum(l => l.InitialCount);
+        var message = new OutgoingMessage(to, streamId, layers[^1].Content, firstBurst, _time.GetUtcNow()) { IsStream = true };
+        _ = DeliverStreamAsync(message, prepared, key);
+        return message;
+    }
+
     /// <summary>Processes a packet the device delivered (RX event).</summary>
     public void HandlePacket(ReceivedPacket packet)
     {
@@ -183,6 +232,9 @@ public sealed class Messenger : IDisposable
                 break;
             case RadioPacketType.Ack:
                 OnAck(header, plaintext!);
+                break;
+            case RadioPacketType.Stream:
+                OnStream(header, plaintext!, packet);
                 break;
         }
     }
@@ -305,6 +357,285 @@ public sealed class Messenger : IDisposable
                 _awaitingAcks.Remove(message.MessageId);
             }
         }
+    }
+
+    private async Task DeliverStreamAsync(OutgoingMessage message, OutgoingLayer[] layers, ConversationKey key)
+    {
+        const int MaxRounds = 32;
+        List<(int Layer, int Esi)> symbols = [];
+        for (int layer = 0; layer < layers.Length; layer++)
+        {
+            for (int esi = 0; esi < layers[layer].InitialCount; esi++)
+            {
+                symbols.Add((layer, esi));
+            }
+
+            layers[layer].NextEsi = layers[layer].InitialCount;
+        }
+
+        int silent = 0;
+        bool first = true;
+        try
+        {
+            for (int round = 1; round <= MaxRounds; round++)
+            {
+                if (Transmitter is not { } transmitter)
+                {
+                    Update(message, DeliveryState.Failed, "Nenhum dispositivo conectado.");
+                    return;
+                }
+
+                var ack = new TaskCompletionSource<AckPayload>(TaskCreationOptions.RunContinuationsAsynchronously);
+                lock (_gate)
+                {
+                    _awaitingAcks[message.MessageId] = (message.To, ack);
+                }
+
+                message.Attempt = round;
+                message.FragmentsSent = 0;
+                message.FragmentsToSend = symbols.Count;
+                Update(message, DeliveryState.Sending);
+
+                foreach ((int Layer, int Esi)[] burst in symbols.Chunk(PacketBudget.MaxFragments))
+                {
+                    // The first burst carries the stream id; every later burst gets a fresh msg_id (§5.7).
+                    uint burstId = first ? message.MessageId : _ids.Allocate();
+                    first = false;
+                    for (int i = 0; i < burst.Length; i++)
+                    {
+                        (int layer, int esi) = burst[i];
+                        OutgoingLayer l = layers[layer];
+                        var symbol = new StreamSymbol(message.MessageId, layer, layers.Length, esi, l.Length, CauchyCode.Symbol(l.Source, esi));
+                        RadioHeader header = RadioHeader.Create(
+                            RadioPacketType.Stream,
+                            RadioPacketOptions.Fragment | RadioPacketOptions.Encrypted,
+                            _me.Address,
+                            message.To,
+                            burstId,
+                            (byte)i,
+                            (byte)burst.Length,
+                            Ttl);
+                        TxResult result = await TransmitAsync(transmitter, PacketCipher.Seal(header, symbol.Encode(), key)).ConfigureAwait(false);
+                        if (result.Status != HostStatus.Ok)
+                        {
+                            Update(message, DeliveryState.Failed, DescribeTxStatus(result.Status));
+                            return;
+                        }
+
+                        message.FragmentsSent++;
+                        if (message.FragmentsSent < message.FragmentsToSend)
+                        {
+                            Update(message, DeliveryState.Sending);
+                        }
+                    }
+                }
+
+                Update(message, DeliveryState.AwaitingAck);
+
+                AckPayload? payload = null;
+                try
+                {
+                    payload = await ack.Task.WaitAsync(AckTimeout, _time).ConfigureAwait(false);
+                }
+                catch (TimeoutException)
+                {
+                }
+
+                if (payload is { Complete: true })
+                {
+                    Update(message, DeliveryState.Delivered);
+                    return;
+                }
+
+                symbols = [];
+                if (payload is { Status: AckPayload.StatusStreamNeed })
+                {
+                    silent = 0;
+                    for (int layer = 0; layer < layers.Length && layer < payload.Need.Length; layer++)
+                    {
+                        int need = Math.Min(payload.Need[layer], layers[layer].Source.Length);
+                        if (need > 0)
+                        {
+                            symbols.AddRange(layers[layer].Fresh(need + 2).Select(esi => (layer, esi)));
+                        }
+                    }
+                }
+                else if (++silent >= MaxAttempts)
+                {
+                    break;
+                }
+
+                if (symbols.Count == 0)
+                {
+                    // No answer: a couple of repair symbols of the top layer prompt one (§5.7).
+                    int top = layers.Length - 1;
+                    symbols.AddRange(layers[top].Fresh(2).Select(esi => (top, esi)));
+                }
+            }
+
+            Update(message, DeliveryState.NotConfirmed);
+        }
+        catch (Exception ex) when (ex is IOException or TimeoutException or HostLinkException or InvalidOperationException)
+        {
+            Update(message, DeliveryState.Failed, "A conexão com o dispositivo caiu durante o envio.");
+        }
+        finally
+        {
+            lock (_gate)
+            {
+                _awaitingAcks.Remove(message.MessageId);
+            }
+        }
+    }
+
+    private void OnStream(RadioHeader header, byte[] plaintext, ReceivedPacket packet)
+    {
+        if (StreamSymbol.TryDecode(plaintext) is not { } symbol)
+        {
+            return;
+        }
+
+        IncomingStream stream;
+        byte[]? decoded = null;
+        int decodedLayer = -1;
+        bool added = false;
+        bool complete = false;
+        bool repeatAck = false;
+        int version;
+        int activity;
+        int received = 0;
+        int total = 0;
+        lock (_gate)
+        {
+            DateTimeOffset now = _time.GetUtcNow();
+            foreach (var stale in _streams.Where(s => now - s.Value.LastSeen > IncomingStream.Lifetime).Select(s => s.Key).ToList())
+            {
+                _streams.Remove(stale);
+            }
+
+            var keyOf = (header.Source, symbol.StreamId);
+            if (!_streams.TryGetValue(keyOf, out stream!))
+            {
+                stream = new IncomingStream(header.Source, symbol.StreamId, symbol.LayerCount);
+                _streams[keyOf] = stream;
+            }
+
+            stream.LastSeen = now;
+            if (stream.LayerCount != symbol.LayerCount)
+            {
+                return;
+            }
+
+            stream.Activity++;
+            activity = stream.Activity;
+            if (stream.Done)
+            {
+                repeatAck = true;
+            }
+            else
+            {
+                CauchyDecoder decoder = stream.Decoders[symbol.Layer] ??= new CauchyDecoder(symbol.LayerLength);
+                if (decoder.LayerLength != symbol.LayerLength)
+                {
+                    return;
+                }
+
+                added = decoder.Add(symbol.Esi, symbol.Symbol);
+                if (added)
+                {
+                    stream.Version++;
+                }
+
+                if (decoder.CanDecode && symbol.Layer > stream.Shown)
+                {
+                    decoded = decoder.Decode();
+                    decodedLayer = symbol.Layer;
+                    stream.Shown = symbol.Layer;
+                }
+
+                if (stream.Shown == stream.LayerCount - 1)
+                {
+                    stream.Done = true;
+                    complete = true;
+                }
+
+                foreach (CauchyDecoder? d in stream.Decoders)
+                {
+                    if (d is not null)
+                    {
+                        received += Math.Min(d.Count, d.K);
+                        total += d.K;
+                    }
+                }
+            }
+
+            version = stream.Version;
+        }
+
+        if (decoded is not null && MessageContent.TryDecode(decoded) is { } content)
+        {
+            MessageReceived?.Invoke(this, new IncomingMessage(
+                header.Source, symbol.StreamId, content, header.Hops, packet.Rssi, packet.Snr, packet.ReceivedAt, decodedLayer, symbol.LayerCount));
+        }
+
+        if (complete || repeatAck)
+        {
+            // The sender is usually still transmitting the rest of its burst and cannot hear
+            // while it does: confirm after the burst's last packet or once the channel is quiet.
+            bool lastOfBurst = header.FragmentIndex == header.FragmentCount - 1;
+            _ = ConfirmStreamWhenQuietAsync(stream, activity, lastOfBurst ? TimeSpan.Zero : FragmentGap);
+        }
+        else if (added)
+        {
+            FragmentReceived?.Invoke(this, new IncomingProgress(header.Source, symbol.StreamId, received, total));
+            _ = RequestStreamSymbolsAsync(stream, version);
+        }
+    }
+
+    private async Task ConfirmStreamWhenQuietAsync(IncomingStream stream, int activity, TimeSpan delay)
+    {
+        if (delay > TimeSpan.Zero)
+        {
+            await Task.Delay(delay, _time).ConfigureAwait(false);
+        }
+
+        lock (_gate)
+        {
+            DateTimeOffset now = _time.GetUtcNow();
+            bool newerPacket = delay > TimeSpan.Zero && stream.Activity != activity;
+            if (newerPacket || (stream.LastAckAt is { } last && now - last < RepeatAckInterval))
+            {
+                return;
+            }
+
+            stream.LastAckAt = now;
+        }
+
+        await SendAckAsync(stream.Source, AckPayload.ForComplete(stream.StreamId)).ConfigureAwait(false);
+    }
+
+    private async Task RequestStreamSymbolsAsync(IncomingStream stream, int version)
+    {
+        await Task.Delay(FragmentGap, _time).ConfigureAwait(false);
+
+        byte[] need = new byte[stream.LayerCount];
+        lock (_gate)
+        {
+            if (stream.Done || stream.Version != version)
+            {
+                return;
+            }
+
+            for (int layer = 0; layer < need.Length; layer++)
+            {
+                // Layers below the one shown are no longer needed; one never seen needs everything.
+                need[layer] = layer <= stream.Shown ? (byte)0
+                    : stream.Decoders[layer] is { } d ? (byte)Math.Min(255, d.Needed)
+                    : (byte)255;
+            }
+        }
+
+        await SendAckAsync(stream.Source, AckPayload.ForStreamNeed(stream.StreamId, need)).ConfigureAwait(false);
     }
 
     private void OnData(RadioHeader header, byte[] plaintext, ReceivedPacket packet)
@@ -446,6 +777,58 @@ public sealed class Messenger : IDisposable
     }
 
     public void Dispose() => _radio.Dispose();
+
+    private sealed class OutgoingLayer(int length, byte[][] source, int initialCount)
+    {
+        public int Length { get; } = length;
+
+        public byte[][] Source { get; } = source;
+
+        /// <summary>Source plus repair symbols of the first burst.</summary>
+        public int InitialCount { get; } = initialCount;
+
+        public int NextEsi { get; set; }
+
+        /// <summary>Symbol ids not sent yet; once all 256 were used they start again from 0 (§5.7).</summary>
+        public int[] Fresh(int count)
+        {
+            var esis = new int[count];
+            for (int i = 0; i < count; i++)
+            {
+                esis[i] = NextEsi;
+                NextEsi = (NextEsi + 1) % CauchyCode.MaxSymbols;
+            }
+
+            return esis;
+        }
+    }
+
+    private sealed class IncomingStream(uint source, uint streamId, int layerCount)
+    {
+        public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
+
+        public uint Source { get; } = source;
+
+        public uint StreamId { get; } = streamId;
+
+        public int LayerCount { get; } = layerCount;
+
+        public CauchyDecoder?[] Decoders { get; } = new CauchyDecoder?[layerCount];
+
+        /// <summary>Highest layer delivered to the app, or −1.</summary>
+        public int Shown { get; set; } = -1;
+
+        public bool Done { get; set; }
+
+        public int Version { get; set; }
+
+        /// <summary>Packets of this stream seen so far, duplicates included; tells when the channel went quiet.</summary>
+        public int Activity { get; set; }
+
+        public DateTimeOffset LastSeen { get; set; }
+
+        public DateTimeOffset? LastAckAt { get; set; }
+    }
 
     private static string DescribeTxStatus(HostStatus status) => status switch
     {

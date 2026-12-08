@@ -331,6 +331,12 @@ O remetente responde com uma rajada nova (novo `msg_id`) que leva, para cada cam
 recomeça do 0, e o destino ignora símbolos que já tem. Quando todas as camadas estão
 decodificadas, o destino manda um ACK com `status = 0` e `acked_msg_id = stream_id`.
 
+O destino só confirma ou pede símbolos **com o canal livre**: logo depois do último pacote de uma
+rajada (`frag_idx = frag_count − 1`) ou depois do silêncio da regra do `status = 1`. Ele costuma
+decodificar antes do fim da rajada, mas o remetente ainda está transmitindo e não ouve nada nesse
+meio-tempo. Cópias que chegam depois da foto completa são confirmadas de novo do mesmo jeito,
+no máximo uma vez a cada tempo de ar de um pacote de 255 bytes + 1 s.
+
 Se o remetente não recebe nem NACK nem ACK no tempo de espera do §5.6, ele manda uma rajada de 2
 símbolos de reparo da última camada, para provocar a resposta. Ele desiste depois de 4 tentativas
 seguidas sem resposta. A prévia já exibida continua valendo, mesmo que a camada HD não complete.
@@ -353,3 +359,4 @@ seguidas sem resposta. A prévia já exibida continua valendo, mesmo que a camad
 | v0-rascunho | 2026-12-08 | §4.3: cópia repetida para o endereço do usuário é entregue ao app (resolve o reenvio após ACK perdido). §5.6: limite de ACKs repetidos |
 | v0-rascunho | 2026-12-08 | §5.5: detalhes da imagem (dimensões válidas, JPEG obrigatório, alvo de 3 KB e 192 px, sem metadados). Vetor `content` |
 | v0-rascunho | 2026-12-08 | §4.2, §5.7: tipo STREAM para fotos em camadas (prévia + HD), com Reed-Solomon de Cauchy e pedido de símbolos (ACK `status = 2`). §5.5: `mime = 3` (AVIF). Vetor `stream` |
+| v0-rascunho | 2026-12-08 | §5.7: o destino confirma o STREAM só com o canal livre (fim da rajada ou silêncio), porque o remetente não ouve enquanto transmite |

@@ -47,10 +47,12 @@ public sealed partial class ConversationsPage : Page
         }
 
         PreparedImage image;
+        byte[] original;
         try
         {
             using IRandomAccessStream stream = await file.OpenReadAsync();
             image = await ImageCompressor.PrepareAsync(stream);
+            original = await ReadAllAsync(file);
         }
         catch (Exception ex) when (ex is COMException or IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -66,13 +68,20 @@ public sealed partial class ConversationsPage : Page
             return;
         }
 
-        if (await ConfirmImageAsync(conversation.Name, image, packets, plaintext))
-        {
-            App.Messaging.SendImage(conversation.AddressValue, image);
-        }
+        await SendPhotoAsync(conversation.Name, conversation.AddressValue, image, original, packets, plaintext);
     }
 
-    private async Task<bool> ConfirmImageAsync(string name, PreparedImage image, int packets, int plaintext)
+    private static async Task<byte[]> ReadAllAsync(StorageFile file)
+    {
+        IBuffer buffer = await FileIO.ReadBufferAsync(file);
+        return buffer.ToArray();
+    }
+
+    /// <summary>
+    /// Asks which quality to send (docs/DECISIONS.md D-014, D-015), showing size, packets and
+    /// airtime of each, then encodes and sends the chosen one.
+    /// </summary>
+    private async Task SendPhotoAsync(string name, uint address, PreparedImage image, byte[] original, int packets, int plaintext)
     {
         var preview = new BitmapImage();
         using (var stream = new InMemoryRandomAccessStream())
@@ -83,18 +92,39 @@ public sealed partial class ConversationsPage : Page
         }
 
         RadioConfig radio = App.Device.Radio ?? RadioConfig.Default;
-        TimeSpan airtime = TimeSpan.Zero;
+        TimeSpan guaranteedAirtime = TimeSpan.Zero;
         for (int i = 0; i < packets; i++)
         {
             int chunk = packets == 1
                 ? plaintext
                 : Math.Min(PacketBudget.FragmentPayload, plaintext - (i * PacketBudget.FragmentPayload));
             int onAir = PacketBudget.HeaderLength + (packets == 1 ? 0 : PacketBudget.FragmentFieldsLength) + chunk + PacketBudget.AuthTagLength;
-            airtime += LoRaAirtime.Estimate(radio, onAir);
+            guaranteedAirtime += LoRaAirtime.Estimate(radio, onAir);
         }
 
+        TimeSpan fullPacket = LoRaAirtime.Estimate(radio, PacketBudget.MaxPacketLength);
+        bool hdAllowed = radio.SpreadingFactor < 12;
         var culture = CultureInfo.GetCultureInfo("pt-BR");
-        var content = new StackPanel { Spacing = 12 };
+
+        string Option(PhotoQuality quality)
+        {
+            (int side, int bytes) = PhotoEncoder.Budget(quality);
+            int count = PhotoEncoder.EstimatePackets(quality);
+            return string.Create(culture,
+                $"{(quality == PhotoQuality.Hd ? "HD 720p" : "Full HD")} · prévia + {side} px · até {ConversationsViewModel.FormatSize(bytes + PhotoEncoder.PreviewBytes)} · {count} pacotes · {Duration(fullPacket * count)} de rádio");
+        }
+
+        var choices = new RadioButtons { Header = "Qualidade" };
+        choices.Items.Add(new RadioButton
+        {
+            Content = string.Create(culture,
+                $"Garantida · {image.Width} × {image.Height} · {ConversationsViewModel.FormatSize(image.Jpeg.Length)} · {packets} pacotes · {Duration(guaranteedAirtime)} de rádio"),
+        });
+        choices.Items.Add(new RadioButton { Content = Option(PhotoQuality.Hd), IsEnabled = hdAllowed });
+        choices.Items.Add(new RadioButton { Content = Option(PhotoQuality.FullHd), IsEnabled = hdAllowed });
+        choices.SelectedIndex = 0;
+
+        var content = new StackPanel { Spacing = 12, MaxWidth = 520 };
         var picture = new Image
         {
             Source = preview,
@@ -104,19 +134,20 @@ public sealed partial class ConversationsPage : Page
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(picture, "Prévia da foto reduzida");
         content.Children.Add(picture);
-        content.Children.Add(new TextBlock
-        {
-            TextWrapping = TextWrapping.Wrap,
-            Text = string.Create(culture,
-                $"{image.Width} × {image.Height} pixels · {ConversationsViewModel.FormatSize(image.Jpeg.Length)} · {packets} pacotes · cerca de {airtime.TotalSeconds:0} s de rádio."),
-        });
+        content.Children.Add(choices);
         content.Children.Add(new TextBlock
         {
             Style = (Style)Application.Current.Resources["CarrierMetaTextStyle"],
             TextWrapping = TextWrapping.Wrap,
-            Text = "A foto vai sem metadados (local, data, câmera). Enquanto ela é enviada, o rádio fica ocupado.",
+            Text = (hdAllowed
+                    ? "Em HD, uma prévia chega primeiro e a foto melhora quando o resto chegar. Se pedaços se perderem, só a quantidade que falta é pedida de novo no fim. "
+                    : "Em SF12 o rádio é lento demais para HD; mude o fator de espalhamento nas configurações para liberar. ")
+                + "A foto vai sem metadados (local, data, câmera). Enquanto ela é enviada, o rádio fica ocupado.",
         });
+        var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+        content.Children.Add(status);
 
+        IReadOnlyList<PhotoLayer>? layers = null;
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
@@ -126,8 +157,55 @@ public sealed partial class ConversationsPage : Page
             CloseButtonText = "Cancelar",
             DefaultButton = ContentDialogButton.Primary,
         };
-        return await dialog.ShowAsync() == ContentDialogResult.Primary;
+        dialog.PrimaryButtonClick += async (_, args) =>
+        {
+            if (choices.SelectedIndex == 0)
+            {
+                return;
+            }
+
+            // Encoding a large photo takes a few seconds; keep the dialog open meanwhile.
+            ContentDialogButtonClickDeferral deferral = args.GetDeferral();
+            PhotoQuality quality = choices.SelectedIndex == 1 ? PhotoQuality.Hd : PhotoQuality.FullHd;
+            choices.IsEnabled = false;
+            dialog.IsPrimaryButtonEnabled = false;
+            status.Text = "Preparando a foto em HD…";
+            status.Visibility = Visibility.Visible;
+            try
+            {
+                layers = await Task.Run(() => PhotoEncoder.Encode(original, quality));
+            }
+            catch (ImageMagick.MagickException)
+            {
+                status.Text = "Não foi possível converter esta foto para HD. Tente a qualidade garantida.";
+                choices.IsEnabled = true;
+                dialog.IsPrimaryButtonEnabled = true;
+                args.Cancel = true;
+            }
+            finally
+            {
+                deferral.Complete();
+            }
+        };
+
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        {
+            return;
+        }
+
+        if (layers is null)
+        {
+            App.Messaging.SendImage(address, image);
+        }
+        else
+        {
+            App.Messaging.SendPhoto(address, layers);
+        }
     }
+
+    private static string Duration(TimeSpan time) => time.TotalSeconds < 90
+        ? $"cerca de {time.TotalSeconds:0} s"
+        : string.Create(CultureInfo.GetCultureInfo("pt-BR"), $"cerca de {time.TotalMinutes:0.0} min");
 
     private async Task ShowMessageAsync(string title, string message)
     {

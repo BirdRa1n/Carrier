@@ -39,6 +39,10 @@ O estado fica salvo com o contato e aparece também em Contatos.
   reduzidos: nada de EXIF, GPS, data, modelo da câmera ou nome do arquivo.
 - A foto recebida é salva com um nome aleatório na pasta `media` do perfil. O nome nunca vem do
   remetente.
+- Fotos em HD chegam em AVIF e são decodificadas pelo Magick.NET (ImageMagick + libheif). Os bytes
+  vêm de outra pessoa, então o app só os lê como AVIF (sem deixar o ImageMagick adivinhar o
+  formato) e recusa dimensões acima de 4096 px antes de decodificar. Manter o pacote atualizado
+  faz parte da segurança do app.
 - No v0, o histórico (`chats.json`) e as fotos (`media`) ficam **sem cifra no disco**, protegidos
   só pelas permissões da conta do Windows. Só a identidade usa DPAPI.
 

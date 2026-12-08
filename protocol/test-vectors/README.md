@@ -41,8 +41,7 @@ Bytes sempre em hexadecimal minúsculo, sem separadores.
 - *Status:* `identity.json`, `dm-key.json`, `aead.json`, `fragmentation.json`, `content.json` e `stream.json` foram gerados por
   [`tools/generate_crypto_vectors.py`](tools/generate_crypto_vectors.py), com a biblioteca
   `cryptography` do Python, independente da libsodium usada pelos apps. O app Windows os verifica
-  em `Carrier.Core.Tests`, exceto o `stream.json`, que entra junto com a implementação do §5.7.
-  Os demais arquivos ainda faltam.
+  em `Carrier.Core.Tests`. Os demais arquivos ainda faltam.
 
 ## Como regerar
 

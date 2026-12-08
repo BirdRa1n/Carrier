@@ -29,6 +29,7 @@ public sealed partial class ConversationsViewModel : ObservableObject
         messaging.Contacts.CollectionChanged += OnContactsChanged;
         messaging.MessageAdded += OnMessageAdded;
         messaging.MessageUpdated += OnMessageUpdated;
+        messaging.MessageReplaced += OnMessageReplaced;
         messaging.SendProgress += OnSendProgress;
         messaging.ReceiveProgress += OnReceiveProgress;
         messaging.PropertyChanged += OnMessagingPropertyChanged;
@@ -191,6 +192,24 @@ public sealed partial class ConversationsViewModel : ObservableObject
         message.Meta = Meta(record);
     }
 
+    private void OnMessageReplaced(object? sender, MessageRecord record)
+    {
+        if (!_messagesById.TryGetValue(record.Id, out MessageViewModel? old)
+            || Conversations.FirstOrDefault(c => c.Messages.Contains(old)) is not { } conversation)
+        {
+            return;
+        }
+
+        int index = conversation.Messages.IndexOf(old);
+        MessageViewModel message = Create(record);
+        _messagesById[record.Id] = message;
+        conversation.Messages[index] = message;
+        if (!message.IsOutgoing && record.Detail is null)
+        {
+            conversation.ReceivingText = string.Empty;
+        }
+    }
+
     private void OnSendProgress(object? sender, (Guid Id, int Sent, int ToSend, int Attempt) progress)
     {
         if (!_messagesById.TryGetValue(progress.Id, out MessageViewModel? message) || progress.ToSend == 0)
@@ -244,9 +263,21 @@ public sealed partial class ConversationsViewModel : ObservableObject
 
     private void Append(ConversationViewModel conversation, MessageRecord record)
     {
+        MessageViewModel message = Create(record);
+        _messagesById[record.Id] = message;
+        conversation.Messages.Add(message);
+        string summary = record.IsImage ? "Foto" : record.Text;
+        conversation.LastMessage = record.Outgoing ? $"Você: {summary}" : summary;
+        conversation.LastActivity = record.Timestamp.ToLocalTime().Date == DateTime.Today
+            ? record.Timestamp.ToLocalTime().ToString("HH:mm", Culture)
+            : record.Timestamp.ToLocalTime().ToString("dd/MM", Culture);
+    }
+
+    private static MessageViewModel Create(MessageRecord record)
+    {
         // Small radio images are shown at up to twice their size, within a bubble's width.
         double scale = record.IsImage ? Math.Min(2.0, ImageBubbleWidth / Math.Max(1, record.ImageWidth)) : 1;
-        var message = new MessageViewModel
+        return new MessageViewModel
         {
             Id = record.Id,
             Direction = record.Outgoing ? MessageDirection.Outgoing : MessageDirection.Incoming,
@@ -260,14 +291,6 @@ public sealed partial class ConversationsViewModel : ObservableObject
                 : string.Empty,
             Meta = Meta(record),
         };
-
-        _messagesById[record.Id] = message;
-        conversation.Messages.Add(message);
-        string summary = record.IsImage ? "Foto" : record.Text;
-        conversation.LastMessage = record.Outgoing ? $"Você: {summary}" : summary;
-        conversation.LastActivity = record.Timestamp.ToLocalTime().Date == DateTime.Today
-            ? record.Timestamp.ToLocalTime().ToString("HH:mm", Culture)
-            : record.Timestamp.ToLocalTime().ToString("dd/MM", Culture);
     }
 
     private void ApplyFilter()
@@ -317,7 +340,8 @@ public sealed partial class ConversationsViewModel : ObservableObject
                 1 => "via 1 salto",
                 int hops => $"via {hops} saltos",
             };
-            return record.Rssi is short rssi ? $"{time} · {route} · {rssi} dBm" : $"{time} · {route}";
+            string received = record.Rssi is short rssi ? $"{time} · {route} · {rssi} dBm" : $"{time} · {route}";
+            return record.Detail is { } detail ? $"{received} · {detail}" : received;
         }
 
         string status = record.Status switch

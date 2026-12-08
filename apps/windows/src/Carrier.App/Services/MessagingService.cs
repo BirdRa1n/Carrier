@@ -49,6 +49,9 @@ public sealed partial class MessagingService : ObservableObject, IDisposable
     /// <summary>A message was added to the history (sent or received).</summary>
     public event EventHandler<MessageRecord>? MessageAdded;
 
+    /// <summary>A received preview was replaced by the full photo (PROTOCOL.md §5.7): same <see cref="MessageRecord.Id"/>.</summary>
+    public event EventHandler<MessageRecord>? MessageReplaced;
+
     /// <summary>The delivery status of a sent message changed.</summary>
     public event EventHandler<MessageRecord>? MessageUpdated;
 
@@ -247,6 +250,38 @@ public sealed partial class MessagingService : ObservableObject, IDisposable
         });
     }
 
+    /// <summary>
+    /// Sends an HD photo as a layered STREAM (PROTOCOL.md §5.7): the preview first, then the full
+    /// layer. The sender's own bubble shows the full layer, as the receiver will see it.
+    /// </summary>
+    public MessageRecord SendPhoto(uint to, IReadOnlyList<PhotoLayer> layers)
+    {
+        ArgumentNullException.ThrowIfNull(layers);
+        if (_messenger is not { } messenger)
+        {
+            throw new InvalidOperationException("Create an identity before sending.");
+        }
+
+        ImageContent full = layers[^1].Image;
+        OutgoingMessage outgoing = messenger.SendStream(
+            to,
+            [.. layers.Select(l => new StreamLayer(MessageContent.FromImage(l.Image), l.Repair))]);
+        return Track(new MessageRecord
+        {
+            Contact = to,
+            Outgoing = true,
+            Text = string.Empty,
+            ImageFile = SaveImage(full),
+            ImageWidth = full.Width,
+            ImageHeight = full.Height,
+            ImageBytes = layers.Sum(l => l.Image.Data.Length),
+            Timestamp = DateTimeOffset.Now,
+            MessageId = outgoing.MessageId,
+            Status = ToStatus(outgoing.State),
+            Detail = outgoing.FailureReason,
+        });
+    }
+
     private MessageRecord Track(MessageRecord record)
     {
         _outgoing[record.MessageId] = record.Id;
@@ -354,6 +389,33 @@ public sealed partial class MessagingService : ObservableObject, IDisposable
 
         Post(() =>
         {
+            List<MessageRecord> messages = _chats.Data.Messages;
+            int previous = message.LayerCount > 1
+                ? messages.FindIndex(m => !m.Outgoing && m.Contact == message.From && m.MessageId == message.MessageId)
+                : -1;
+            if (previous >= 0)
+            {
+                // A higher layer of a STREAM photo: replace the preview in place.
+                MessageRecord old = messages[previous];
+                MessageRecord replaced = old with
+                {
+                    ImageFile = image is null ? old.ImageFile : SaveImage(image),
+                    ImageWidth = image?.Width ?? old.ImageWidth,
+                    ImageHeight = image?.Height ?? old.ImageHeight,
+                    ImageBytes = old.ImageBytes + (image?.Data.Length ?? 0),
+                    Detail = message.IsPreview ? PreviewDetail : null,
+                };
+                messages[previous] = replaced;
+                _chats.Save();
+                if (old.ImagePath is { } stale && stale != replaced.ImagePath)
+                {
+                    TryDelete(stale);
+                }
+
+                MessageReplaced?.Invoke(this, replaced);
+                return;
+            }
+
             var record = new MessageRecord
             {
                 Contact = message.From,
@@ -366,6 +428,7 @@ public sealed partial class MessagingService : ObservableObject, IDisposable
                 Timestamp = message.ReceivedAt.ToLocalTime(),
                 MessageId = message.MessageId,
                 Status = MessageStatus.Received,
+                Detail = message.IsPreview ? PreviewDetail : null,
                 Hops = message.Hops,
                 Rssi = message.Rssi,
             };
@@ -418,11 +481,41 @@ public sealed partial class MessagingService : ObservableObject, IDisposable
         });
     }
 
+    /// <summary>Caption detail of a received preview whose full layer is still on its way.</summary>
+    public const string PreviewDetail = "prévia, a foto em HD ainda está chegando";
+
+    /// <summary>Saves the image for display. AVIF is decoded to JPEG, since WinUI cannot show it everywhere.</summary>
     private static string SaveImage(ImageContent image)
     {
-        string name = $"{Guid.NewGuid():N}{(image.Mime == ImageMime.WebP ? ".webp" : ".jpg")}";
-        File.WriteAllBytes(Path.Combine(AppPaths.MediaDirectory, name), image.Data);
+        byte[] data = image.Data;
+        string extension = image.Mime == ImageMime.WebP ? ".webp" : ".jpg";
+        if (image.Mime == ImageMime.Avif)
+        {
+            try
+            {
+                data = PhotoEncoder.ToDisplayJpeg(image.Data);
+            }
+            catch (ImageMagick.MagickException)
+            {
+                extension = ".avif";
+            }
+        }
+
+        string name = $"{Guid.NewGuid():N}{extension}";
+        File.WriteAllBytes(Path.Combine(AppPaths.MediaDirectory, name), data);
         return name;
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A leftover preview file is harmless.
+        }
     }
 
     private void Post(Action action)

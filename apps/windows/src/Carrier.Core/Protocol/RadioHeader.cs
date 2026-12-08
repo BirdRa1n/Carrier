@@ -7,6 +7,7 @@ public enum RadioPacketType : byte
     Data = 0x1,
     Ack = 0x2,
     Beacon = 0x3,
+    Stream = 0x4,
 }
 
 [Flags]

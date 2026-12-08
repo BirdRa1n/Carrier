@@ -42,7 +42,7 @@ public sealed partial class MessageViewModel : ObservableObject
 
     /// <summary>Loaded on first use, so long histories do not decode every image up front.</summary>
     public ImageSource? Image => _image ??= ImagePath is { } path && File.Exists(path)
-        ? new BitmapImage(new Uri(path))
+        ? new BitmapImage(new Uri(path)) { DecodePixelWidth = (int)Math.Ceiling(ImageWidth * 2) }
         : null;
 
     /// <summary>Accessible name of the image, e.g. "Foto de 192 × 144 pixels, 2,9 KB".</summary>
