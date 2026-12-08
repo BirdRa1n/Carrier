@@ -149,7 +149,7 @@ public sealed partial class DeviceService : ObservableObject
         HostLinkClient? client = null;
         try
         {
-            SerialPortLink link = await Task.Run(() => SerialPortLink.Open(portName));
+            SerialPortLink link = await SerialPortLink.OpenAsync(portName);
             client = new HostLinkClient(link);
             client.PacketReceived += OnPacketReceived;
             client.Disconnected += OnDisconnected;
@@ -264,7 +264,7 @@ public sealed partial class DeviceService : ObservableObject
 
     private static string DescribeConnectError(string port, Exception ex) => ex switch
     {
-        UnauthorizedAccessException => $"{port} está em uso por outro programa (monitor serial, IDE?).",
+        UnauthorizedAccessException => $"{port} continua em uso por outro programa (monitor serial, IDE?). Feche-o e tente de novo.",
         TimeoutException => $"{port} abriu, mas o dispositivo não respondeu. Confira se o firmware do Carrier está gravado.",
         HostLinkException h => h.Message,
         _ => $"Não foi possível abrir {port}: {ex.Message}",

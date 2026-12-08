@@ -23,6 +23,33 @@ public sealed class SerialPortLink : IByteLink
 
     public string Name => _port.PortName;
 
+    /// <summary>How long <see cref="OpenAsync"/> keeps retrying a port another program holds.</summary>
+    public static readonly TimeSpan DefaultBusyRetry = TimeSpan.FromSeconds(5);
+
+    private static readonly TimeSpan BusyRetryDelay = TimeSpan.FromMilliseconds(250);
+
+    /// <summary>
+    /// Opens the port, retrying while Windows reports it as in use. Other programs (serial
+    /// monitors, vendor tools) often hold a COM port only for a moment, so one "access denied"
+    /// is not a reason to give up.
+    /// </summary>
+    public static async Task<SerialPortLink> OpenAsync(
+        string portName, TimeSpan? busyRetry = null, CancellationToken cancellationToken = default)
+    {
+        DateTime deadline = DateTime.UtcNow + (busyRetry ?? DefaultBusyRetry);
+        while (true)
+        {
+            try
+            {
+                return await Task.Run(() => Open(portName), cancellationToken).ConfigureAwait(false);
+            }
+            catch (UnauthorizedAccessException) when (DateTime.UtcNow + BusyRetryDelay < deadline)
+            {
+                await Task.Delay(BusyRetryDelay, cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
     public static SerialPortLink Open(string portName)
     {
         var port = new SerialPort(portName, BaudRate, Parity.None, 8, StopBits.One)
