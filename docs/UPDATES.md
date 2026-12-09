@@ -154,7 +154,19 @@ The macOS build adds, in the `osx` channel (one universal package for Apple sili
    - for each of `x64` and `arm64`: runs the tests, downloads the previous release so it can build a
      delta, runs [`apps/windows/build/pack.ps1`](../apps/windows/build/pack.ps1) and uploads the
      result with `vpk upload github --merge`.
-5. Edit the release notes on GitHub if needed (in English). The app's **Novidades** (*What's new*) link opens
+5. **One platform only.** The apps are released on their own schedules, so a release may carry
+   only some platforms. Do not push the tag; run the workflow by hand instead, and it creates the
+   tag on the branch's head:
+
+   ```bash
+   gh workflow run release.yml --ref main -f tag=v0.2.0-beta.4 -f platforms=macos
+   ```
+
+   `platforms` is `all`, `macos` or `windows`. Running it again for an existing tag builds that
+   tag's commit and adds the other platform's assets to the same release. Both updaters skip a
+   release that has no feed for their platform, so a macOS-only release leaves Windows on its
+   current version.
+6. Edit the release notes on GitHub if needed (in English). The app's **Novidades** (*What's new*) link opens
    the release page of the installed or available version.
 
 Version numbers follow [SemVer 2](https://semver.org): `MAJOR.MINOR.PATCH[-beta.N]`. Never reuse or

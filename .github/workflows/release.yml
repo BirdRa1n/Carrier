@@ -8,22 +8,38 @@
 # Release notes are written in English in docs/release-notes/<tag>.md (required). They become the
 # release description, followed by GitHub's generated list of changes, and are packed into the
 # update so the app can show them.
+#
+# To release one platform only, do not push the tag: run the workflow by hand on the commit to
+# release, `gh workflow run release.yml --ref main -f tag=<tag> -f platforms=macos` (or from the
+# Actions tab). The run creates the tag if it does not exist yet. A later run with the same tag and
+# the other platform adds its assets to the same release.
 name: Release
 
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag to release, e.g. v0.2.0-beta.4 (created on the selected branch if missing)
+        required: true
+      platforms:
+        description: Platforms to build
+        type: choice
+        options: [all, macos, windows]
+        default: all
 
 permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.ref_name }}
+  group: release-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 env:
   VPK_VERSION: 1.2.161
   REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+  TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
   release:
@@ -32,12 +48,24 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       prerelease: ${{ steps.version.outputs.prerelease }}
+      platforms: ${{ inputs.platforms || 'all' }}
     steps:
       - uses: actions/checkout@v4
 
+      - name: Create the tag (manual runs)
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null; then
+            git fetch --depth 1 origin "refs/tags/$TAG:refs/tags/$TAG"
+            git checkout -q "$TAG"
+          else
+            git tag "$TAG"
+            git push origin "refs/tags/$TAG"
+          fi
+
       - name: Check the release notes
         run: |
-          notes="docs/release-notes/${GITHUB_REF_NAME}.md"
+          notes="docs/release-notes/${TAG}.md"
           if [[ ! -s "$notes" ]]; then
             echo "::error file=$notes::Missing release notes. Write them in English in $notes before tagging." >&2
             exit 1
@@ -46,9 +74,9 @@ jobs:
       - id: version
         name: Read the version from the tag
         run: |
-          version="${GITHUB_REF_NAME#v}"
+          version="${TAG#v}"
           if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
-            echo "Tag $GITHUB_REF_NAME is not vMAJOR.MINOR.PATCH[-suffix]" >&2
+            echo "Tag $TAG is not vMAJOR.MINOR.PATCH[-suffix]" >&2
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -58,18 +86,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            echo "Release $GITHUB_REF_NAME already exists; assets will be merged into it."
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "Release $TAG already exists; assets will be merged into it."
           else
             flags=(--repo "$GITHUB_REPOSITORY" --title "Carrier ${{ steps.version.outputs.version }}"
-              --notes-file "docs/release-notes/${GITHUB_REF_NAME}.md" --generate-notes --verify-tag)
+              --notes-file "docs/release-notes/${TAG}.md" --generate-notes --verify-tag)
             [[ "${{ steps.version.outputs.prerelease }}" == "true" ]] && flags+=(--prerelease)
-            gh release create "$GITHUB_REF_NAME" "${flags[@]}"
+            gh release create "$TAG" "${flags[@]}"
           fi
 
   windows:
     name: Windows (${{ matrix.arch }})
     needs: release
+    if: needs.release.outputs.platforms != 'macos'
     runs-on: windows-latest
     strategy:
       fail-fast: false
@@ -77,6 +106,8 @@ jobs:
         arch: [x64, arm64]
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -101,21 +132,24 @@ jobs:
         run: >
           ./apps/windows/build/pack.ps1 -Version ${{ needs.release.outputs.version }}
           -Arch ${{ matrix.arch }} -Output apps/windows/artifacts/releases
-          -ReleaseNotes docs/release-notes/${{ github.ref_name }}.md
+          -ReleaseNotes docs/release-notes/${{ env.TAG }}.md
 
       - name: Upload to the release
         run: >
           vpk upload github --repoUrl $env:REPO_URL --channel win-${{ matrix.arch }}
           --outputDir apps/windows/artifacts/releases --token ${{ github.token }}
-          --tag ${{ github.ref_name }} --releaseName "Carrier ${{ needs.release.outputs.version }}"
+          --tag ${{ env.TAG }} --releaseName "Carrier ${{ needs.release.outputs.version }}"
           --merge --publish ${{ needs.release.outputs.prerelease == 'true' && '--pre' || '' }}
 
   macos-intel-tests:
     name: macOS tests (Intel)
     needs: release
+    if: needs.release.outputs.platforms != 'windows'
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
 
       - name: Use the newest Xcode
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
@@ -126,10 +160,12 @@ jobs:
   macos:
     name: macOS (universal)
     needs: release
+    if: needs.release.outputs.platforms != 'windows'
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ env.TAG }}
           fetch-depth: 0 # make-app.sh numbers the build from the commit count
 
       - name: Use the newest Xcode
@@ -155,16 +191,16 @@ jobs:
       - name: Build and pack
         run: >
           apps/apple/build/pack.sh ${{ needs.release.outputs.version }} apps/apple/.build/releases
-          docs/release-notes/${{ github.ref_name }}.md
+          docs/release-notes/${{ env.TAG }}.md
 
       - name: Upload to the release
         run: >
           vpk upload github --repoUrl "$REPO_URL" --channel osx
           --outputDir apps/apple/.build/releases --token ${{ github.token }}
-          --tag ${{ github.ref_name }} --releaseName "Carrier ${{ needs.release.outputs.version }}"
+          --tag ${{ env.TAG }} --releaseName "Carrier ${{ needs.release.outputs.version }}"
           --merge --publish ${{ needs.release.outputs.prerelease == 'true' && '--pre' || '' }}
 
       - name: Upload the DMG
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" apps/apple/.build/releases/*.dmg --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$TAG" apps/apple/.build/releases/*.dmg --clobber --repo "$GITHUB_REPOSITORY"
