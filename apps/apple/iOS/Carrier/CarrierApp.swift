@@ -39,4 +39,7 @@ enum RootTab: Hashable {
 @MainActor
 final class Navigation: ObservableObject {
     @Published var tab: RootTab = .conversations
+    /// "Usar código de vínculo" is open. It lives here so the sheet survives the switch from the
+    /// welcome screen to the tabs when the identity arrives.
+    @Published var joiningLink = false
 }

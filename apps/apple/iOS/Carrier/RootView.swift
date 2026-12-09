@@ -14,6 +14,7 @@ struct RootView: View {
                 tabs
             }
         }
+        .sheet(isPresented: $navigation.joiningLink) { LinkJoinSheet() }
         .alert("Carrier", isPresented: Binding(get: { model.lastError != nil }, set: { if !$0 { model.lastError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -45,9 +46,10 @@ struct RootView: View {
     }
 }
 
-/// First launch: create the identity, the keys that never leave this iPhone.
+/// First launch: create the identity, or receive it from another device with a link code.
 struct WelcomeView: View {
     @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var navigation: Navigation
 
     var body: some View {
         VStack(spacing: 24) {
@@ -81,6 +83,8 @@ struct WelcomeView: View {
             }
             .carrierProminentButton()
             .controlSize(.large)
+            Button("Já uso o Carrier em outro dispositivo") { navigation.joiningLink = true }
+                .font(.subheadline.weight(.medium))
         }
         .padding(28)
         .frame(maxWidth: 520)

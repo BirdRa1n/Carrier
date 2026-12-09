@@ -7,6 +7,7 @@ struct SettingsTab: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var navigation: Navigation
     @State private var confirmDelete = false
+    @State private var offering = false
 
     var body: some View {
         NavigationStack {
@@ -24,7 +25,19 @@ struct SettingsTab: View {
                     } header: {
                         Text("Identidade")
                     } footer: {
-                        Text("Suas chaves ficam no Keychain deste iPhone e não entram em backups nem em outros aparelhos.")
+                        Text("Suas chaves ficam no Keychain deste iPhone e não entram em backups. Só vão para outro aparelho seu se você o vincular.")
+                    }
+                    Section {
+                        ForEach(model.linkedDevices) { LinkedDeviceRow(device: $0) }
+                        Button {
+                            offering = true
+                        } label: {
+                            Label("Vincular novo dispositivo", systemImage: "plus.circle")
+                        }
+                    } header: {
+                        Text("Dispositivos vinculados")
+                    } footer: {
+                        Text(model.devicesSummary + " O outro aparelho recebe a identidade, os contatos e as conversas pela mesma rede Wi-Fi.")
                     }
                 }
                 Section {
@@ -60,6 +73,7 @@ struct SettingsTab: View {
                 }
             }
             .navigationTitle("Ajustes")
+            .sheet(isPresented: $offering) { LinkOfferSheet().presentationDetents([.large]) }
             .confirmationDialog("Apagar a identidade deste iPhone?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Apagar identidade", role: .destructive) { model.deleteIdentity() }
             } message: {

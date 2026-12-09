@@ -13,7 +13,9 @@
 	<key>NSMicrophoneUsageDescription</key>
 	<string>O Carrier usa o microfone para gravar mensagens de voz.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>O Carrier usa a câmera para ler o QR code de um contato.</string>
+	<string>O Carrier usa a câmera para ler o QR code de um contato ou de um código de vínculo.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>O Carrier usa a rede local para vincular outro dispositivo seu à mesma identidade, sem internet.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 </dict>

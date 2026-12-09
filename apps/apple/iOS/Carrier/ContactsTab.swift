@@ -209,16 +209,19 @@ struct ContactsTab: View {
 
 // MARK: QR scanner
 
-/// Scans a contact QR code with the camera (VisionKit).
+/// Scans a contact (or link) QR code with the camera (VisionKit).
 struct QRScannerSheet: View {
     @Environment(\.dismiss) private var dismiss
+    /// Only codes that start with this are accepted.
+    var prefix = PublicIdentity.contactCodePrefix
+    var hint = "Aponte para o QR code do contato"
     var onCode: (String) -> Void
 
     var body: some View {
         NavigationStack {
             Group {
                 if DataScannerViewController.isAvailable {
-                    QRScannerView(onCode: onCode).ignoresSafeArea()
+                    QRScannerView(prefix: prefix, onCode: onCode).ignoresSafeArea()
                 } else {
                     ContentUnavailableView("Câmera indisponível",
                                            systemImage: "camera.fill",
@@ -226,7 +229,7 @@ struct QRScannerSheet: View {
                 }
             }
             .overlay(alignment: .bottom) {
-                Text("Aponte para o QR code do contato")
+                Text(hint)
                     .font(.subheadline.weight(.medium))
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
@@ -243,6 +246,7 @@ struct QRScannerSheet: View {
 }
 
 struct QRScannerView: UIViewControllerRepresentable {
+    var prefix: String
     var onCode: (String) -> Void
 
     func makeUIViewController(context: Context) -> DataScannerViewController {
@@ -263,18 +267,22 @@ struct QRScannerView: UIViewControllerRepresentable {
         scanner.stopScanning()
     }
 
-    func makeCoordinator() -> Coordinator { Coordinator(onCode: onCode) }
+    func makeCoordinator() -> Coordinator { Coordinator(prefix: prefix, onCode: onCode) }
 
     final class Coordinator: NSObject, DataScannerViewControllerDelegate {
+        let prefix: String
         let onCode: (String) -> Void
         private var done = false
 
-        init(onCode: @escaping (String) -> Void) { self.onCode = onCode }
+        init(prefix: String, onCode: @escaping (String) -> Void) {
+            self.prefix = prefix
+            self.onCode = onCode
+        }
 
         func dataScanner(_ dataScanner: DataScannerViewController, didAdd addedItems: [RecognizedItem], allItems: [RecognizedItem]) {
             for item in addedItems {
                 guard !done, case let .barcode(barcode) = item, let text = barcode.payloadStringValue,
-                      text.hasPrefix("carrier:") else { continue }
+                      text.lowercased().hasPrefix(prefix) else { continue }
                 done = true
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
                 onCode(text)

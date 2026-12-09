@@ -36,7 +36,8 @@ A summary of the Carrier v0 security model. The exact format is in
   code sees only random bytes. **Anyone who sees the code can take the identity:** show it only to
   your own device. A linked device cannot be revoked on its own (see
   [MULTI-DEVICE.md](MULTI-DEVICE.md)). On Windows the shared `sync_key` is kept in `devices.json`,
-  protected with DPAPI like the identity.
+  protected with DPAPI like the identity; on macOS and iOS it is in the Keychain next to the
+  identity, this device only (D-030).
 
 ## Verification
 

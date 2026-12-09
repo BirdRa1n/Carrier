@@ -63,7 +63,11 @@ final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelega
     @Published private(set) var bleAvailability: String?
     @Published var lastError: String?
 
-    private let ids = MessageIdStore()
+    // Linked devices (PROTOCOL.md §7, D-029)
+    @Published private(set) var linkedDevices: [LinkedDeviceRecord] = []
+
+    let ids = MessageIdStore()
+    lazy var deviceLinks = DeviceLinkStore(persistent: !isDemo)
     private let keyRing = KeyRing()
     private let ble = BleCentral()
     private var messenger: Messenger?
@@ -87,6 +91,7 @@ final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelega
         started = true
         if isDemo { return loadDemo() }
         identity = IdentityKeychain.load()
+        linkedDevices = deviceLinks.devices
         contacts = JsonStore.load([Contact].self, "contacts.json") ?? []
         let history = JsonStore.load([ChatMessage].self, "chats.json") ?? []
         messages = Dictionary(grouping: history, by: \.contact)
@@ -125,8 +130,36 @@ final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelega
 
     func deleteIdentity() {
         IdentityKeychain.delete()
+        deviceLinks.clear()
+        linkedDevices = []
         identity = nil
         rebuildMessenger()
+    }
+
+    func refreshLinkedDevices() { linkedDevices = deviceLinks.devices }
+
+    /// Adopts the identity, contacts and history received from a linked device (PROTOCOL.md §7.4).
+    /// The range, the identity and the sync key are stored before anything is shown.
+    func adoptLink(_ link: ReceivedLink) throws {
+        guard identity == nil else { throw LinkJoinError.hasIdentity }
+        try ids.startRange(deviceIndex: link.deviceIndex)
+        try IdentityKeychain.save(link.identity)
+        try deviceLinks.replace(syncKey: link.syncKey, devices: link.devices)
+
+        for contact in link.contacts {
+            contacts.removeAll { $0.address == contact.address }
+            contacts.append(contact)
+        }
+        for message in link.messages { messages[message.contact, default: []].append(message) }
+        for (address, list) in messages { messages[address] = list.sorted { $0.date < $1.date } }
+        saveContacts()
+        saveHistory()
+
+        identity = link.identity
+        rebuildMessenger()
+        Task { await pushAddresses() }
+        selected = Self.defaultSelection(contacts)
+        linkedDevices = deviceLinks.devices
     }
 
     /// Returns an error message in Portuguese, or `nil` on success.
@@ -389,6 +422,8 @@ final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelega
         messages[contacts[3].address] = [ChatMessage(contact: contacts[3].address, outgoing: true, date: at(60 * 20), messageId: 5, text: "Alguém na escuta?", state: .notConfirmed)]
         unread = [contacts[1].address]
         selected = ana
+        linkedDevices = [LinkedDeviceRecord(index: 1, name: "iPhone de Ana", linkedAt: at(60 * 24 * 3))]
+        deviceLinks.add(linkedDevices[0])
         deviceState = .connected
         deviceInfo = DeviceInfo(protocolVersion: 0, hardware: .esp32, nodeId: 0xA3F0_19C2, capabilities: [.ble, .relay], maxPacketLength: 255, firmwareVersion: "0.4.0")
         linkKind = .bluetooth

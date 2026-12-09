@@ -75,7 +75,17 @@ Tabs **Dispositivo** (*Device*), **Conta** (*Account*), **Atualizações** (*Upd
   Carrier GATT service and notes "Apenas placas ESP32 têm Bluetooth" (*Only ESP32 boards have
   Bluetooth*). Radio parameters with "Aplicar no dispositivo" (*Apply to device*) and the warning
   "Todos os nós precisam usar a mesma configuração." Relay switch and the fixed airtime limit.
-- **Conta:** address, contact code with "Copiar" (*Copy*) and a QR code; delete identity.
+- **Conta:** address, contact code with "Copiar" (*Copy*) and a QR code. **Dispositivos
+  vinculados** (*Linked devices*): one row per linked device (name, "Dispositivo nº 2 · vinculado
+  em …"), **Vincular novo dispositivo…** (*Link new device…*) and a footer naming this Mac and its
+  number ("nº 1 de 8"). Without an identity: **Usar código de vínculo…** (*Use link code…*) beside
+  the prominent **Criar identidade**; the main window's empty state offers both. Delete identity.
+- **Linking sheets** (D-030), 460 pt wide: *Vincular novo dispositivo* shows the instructions, the
+  QR code (168 pt) and the 26 characters in groups of four (24 pt monospaced, selectable, no copy
+  button), a small spinner with the countdown ("O código vale por mais 4:59") and a caption warning
+  that whoever has the code gets the identity; on success the code gives way to a green
+  confirmation. *Usar código de vínculo* has a monospaced field, **Vincular** (*Link*, prominent)
+  and a status line with a spinner.
 - **Atualizações:** installed version, status line, **Procurar atualizações** (*Check for
   updates*) or **Reiniciar e atualizar** (*Restart and update*), and the **Atualizar
   automaticamente** (*Update automatically*) switch.

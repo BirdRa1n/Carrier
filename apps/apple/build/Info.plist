@@ -32,6 +32,8 @@
 	<string>O Carrier usa o Bluetooth para falar com o seu dispositivo LoRa sem cabo.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>O Carrier usa o microfone para gravar mensagens de voz.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>O Carrier usa a rede local para vincular outro dispositivo seu à mesma identidade, sem internet.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>

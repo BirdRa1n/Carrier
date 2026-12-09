@@ -1,7 +1,8 @@
 # Multiple devices, one identity (proposal)
 
 > **Status:** proposed (D-027). Implemented so far: the `msg_id` ranges (D-028, PROTOCOL.md §5.4,
-> vector `msg-id`) and device linking on Windows (D-029, PROTOCOL.md §7, vector `link`). The rest
+> vector `msg-id`) and device linking on Windows, macOS and iOS (D-029, D-030, PROTOCOL.md §7,
+> vector `link`). The rest
 > is not: as each part is implemented, its wire formats move into
 > [`protocol/PROTOCOL.md`](../protocol/PROTOCOL.md) together with test vectors and a protocol
 > history entry (golden rule 1).
@@ -19,7 +20,7 @@ tell a stranger that a Carrier user is present, who they are, or how many device
 | Identity | **Shared.** The same Ed25519 + X25519 key pair on every linked device |
 | Devices per identity | At most **8**, each with a fixed `device_index` (0–7) |
 | `msg_id` | Top 3 bits = `device_index`, low 29 bits = the device's own counter |
-| Linking | A one-time code (text or QR) with a 16-byte secret; the identity travels over the local network (implemented on Windows, D-029) |
+| Linking | A one-time code (text or QR) with a 16-byte secret; the identity travels over the local network (implemented, D-029, D-030) |
 | Sync transport 1 | **Same Wi-Fi network** (a router or a phone hotspot, no internet needed) |
 | Sync transport 2 | **ESP-NOW** between the two LoRa modules, off the LoRa channel, off by default |
 | LoRa | **No active sync.** Only passive listening to a sibling's own transmissions ("echo") |
@@ -77,7 +78,8 @@ and never leave the sync session.
 
 ## Linking a device
 
-Implemented on Windows (D-029); the exact format is [PROTOCOL.md §7](../protocol/PROTOCOL.md).
+Implemented on Windows (D-029), macOS and iOS (D-030; an iPhone needs Apple's multicast
+entitlement to discover); the exact format is [PROTOCOL.md §7](../protocol/PROTOCOL.md).
 
 1. On the device that has the identity, **Configurações → Conta e segurança → Dispositivos
    vinculados → Vincular novo dispositivo** (*Settings → Account and security → Linked devices →
@@ -221,7 +223,7 @@ the identity.
 1. ~~`msg_id` ranges, migration and the new backup jump (protocol + vectors + both apps).~~ Done
    (D-028).
 2. Operation log storage, history encrypted at rest.
-3. ~~Linking over Wi-Fi~~ (D-029; Windows done, macOS and iOS next). Then discovery and sync
+3. ~~Linking over Wi-Fi~~ (D-029, D-030; Windows, macOS and iOS done). Then discovery and sync
    over Wi-Fi between linked devices.
 4. Echo and ACK suppression (firmware + §4.3/§5.6).
 5. ESP-NOW transport (firmware + host link commands).

@@ -14,10 +14,13 @@ theme switcher, system colours only, and the same captions and states as Windows
 | **Conversas** (*Conversations*) | Device status row on top (tap → Dispositivo), then the conversations sorted by the latest message, with search, unread dot, swipe to delete or mark as read |
 | **Contatos** (*Contacts*) | My code (QR, address, code, "Copiar", "Compartilhar"), "Adicionar contato" (*add contact*: "Ler QR code", paste, name), my contacts with safety numbers |
 | **Dispositivo** (*Device*) | Connection status and airtime, nearby Carrier devices over Bluetooth, radio settings, relay, packet counters and neighbours |
-| **Ajustes** (*Settings*) | Address, notification and permission shortcuts, "Sobre" (*about*), "Apagar identidade…" |
+| **Ajustes** (*Settings*) | Address, **Dispositivos vinculados** (*Linked devices*: the linked devices, "Vincular novo dispositivo" and a footer naming this iPhone and its number), notification and permission shortcuts, "Sobre" (*about*), "Apagar identidade…" |
 
 Without an identity the app shows a welcome screen with **Criar identidade** (*create identity*)
-instead of the tabs.
+and, below it, **Já uso o Carrier em outro dispositivo** (*I already use Carrier on another
+device*), which opens *Usar código de vínculo*: a monospaced field, **Ler QR code** (*Scan QR code*)
+and **Vincular** (*Link*). The sheet stays open while the tabs replace the welcome screen. The
+linking sheets are shared with macOS (see MACOS.md, D-030).
 
 ## Conversation screen
 

@@ -54,22 +54,38 @@ enum IdentityKeychain {
 /// The `msg_id` counter (PROTOCOL.md §5.4), persisted as the next id to use. The range and block
 /// reservation rules live in `MessageIdAllocator` (CarrierCore), shared with the tests.
 final class MessageIdStore: MessageIdSource, @unchecked Sendable {
-    private let allocator: MessageIdAllocator
+    private let url = AppPaths.file("msgid")
+    private let lock = NSLock()
+    private var allocator: MessageIdAllocator
 
     init() {
-        let url = AppPaths.file("msgid")
+        let url = url
         let stored = (try? String(contentsOf: url, encoding: .utf8)).flatMap { UInt32($0.trimmingCharacters(in: .whitespacesAndNewlines)) } ?? 0
-        allocator = MessageIdAllocator(stored: stored) { next in
-            try String(next).write(to: url, atomically: true, encoding: .utf8)
-        }
+        allocator = MessageIdAllocator(stored: stored) { try Self.persist($0, to: url) }
     }
 
-    func allocate() -> UInt32 { allocator.allocate() }
+    /// This device's index: the top 3 bits of its `msg_id` range.
+    var deviceIndex: Int { lock.withLock { allocator }.deviceIndex }
+
+    func allocate() -> UInt32 { lock.withLock { allocator }.allocate() }
 
     /// After restoring a backup the counter jumps ahead inside this device's range (docs/SECURITY.md).
     /// Returns `false` if the range has no room left.
     @discardableResult
-    func jumpAhead() throws -> Bool { try allocator.jumpForRestore() }
+    func jumpAhead() throws -> Bool { try lock.withLock { allocator }.jumpForRestore() }
+
+    /// Starts the range a linked device was given (PROTOCOL.md §7.4). Only for a profile that has
+    /// no identity yet, so no id of this identity was ever sent from here.
+    func startRange(deviceIndex: Int) throws {
+        let first = MessageIdRange.compose(deviceIndex: deviceIndex, counter: 0)
+        let url = url
+        try Self.persist(first, to: url)
+        lock.withLock { allocator = MessageIdAllocator(stored: first) { try Self.persist($0, to: url) } }
+    }
+
+    private static func persist(_ next: UInt32, to url: URL) throws {
+        try String(next).write(to: url, atomically: true, encoding: .utf8)
+    }
 }
 
 /// A saved contact.

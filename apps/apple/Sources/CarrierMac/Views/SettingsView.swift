@@ -168,6 +168,8 @@ struct DeviceSettings: View {
 struct AccountSettings: View {
     @EnvironmentObject private var model: AppModel
     @State private var confirmDelete = false
+    @State private var offering = false
+    @State private var joining = false
 
     var body: some View {
         Form {
@@ -175,15 +177,33 @@ struct AccountSettings: View {
                 Section("Meu código") {
                     MyCodeView(identity: identity.publicIdentity)
                 }
+            } else {
+                Section("Identidade") {
+                    Text("Você ainda não tem uma identidade neste Mac.")
+                    HStack {
+                        Button("Usar código de vínculo…") { joining = true }
+                        Button("Criar identidade") { model.createIdentity() }.carrierProminentButton()
+                    }
+                }
+            }
+            Section {
+                ForEach(model.linkedDevices) { LinkedDeviceRow(device: $0) }
+                HStack {
+                    Spacer()
+                    Button("Vincular novo dispositivo…") { offering = true }
+                        .disabled(model.identity == nil)
+                        .help("Copia esta identidade, os contatos e as conversas para outro computador ou celular seu, pela mesma rede Wi-Fi.")
+                }
+            } header: {
+                Text("Dispositivos vinculados")
+            } footer: {
+                Text(model.devicesSummary).font(.caption)
+            }
+            if model.identity != nil {
                 Section {
                     Button("Apagar identidade…", role: .destructive) { confirmDelete = true }
                 } footer: {
                     Text("Suas chaves ficam no Keychain deste Mac. Apagar a identidade impede ler mensagens antigas e obriga a trocar códigos de novo.").font(.caption)
-                }
-            } else {
-                Section("Identidade") {
-                    Text("Você ainda não tem uma identidade neste Mac.")
-                    Button("Criar identidade") { model.createIdentity() }.carrierProminentButton()
                 }
             }
         }
@@ -194,6 +214,8 @@ struct AccountSettings: View {
         } message: {
             Text("Isso não pode ser desfeito.")
         }
+        .sheet(isPresented: $offering) { LinkOfferSheet() }
+        .sheet(isPresented: $joining) { LinkJoinSheet() }
     }
 }
 

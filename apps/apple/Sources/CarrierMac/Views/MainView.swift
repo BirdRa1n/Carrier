@@ -5,6 +5,7 @@ import SwiftUI
 struct MainView: View {
     @EnvironmentObject private var model: AppModel
     @AppStorage("inspector.visible") private var showInspector = false
+    @State private var joining = false
 
     var body: some View {
         NavigationSplitView {
@@ -29,6 +30,7 @@ struct MainView: View {
                 .disabled(model.selected == nil)
             }
         }
+        .sheet(isPresented: $joining) { LinkJoinSheet() }
         .alert("Carrier", isPresented: Binding(get: { model.lastError != nil }, set: { if !$0 { model.lastError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -40,8 +42,11 @@ struct MainView: View {
     private var detail: some View {
         if model.identity == nil {
             EmptyStateView(icon: "person.crop.circle.badge.plus", title: "Crie sua identidade",
-                           message: "Ela gera suas chaves neste Mac. Nada sai daqui sem estar cifrado.") {
-                Button("Criar identidade") { model.createIdentity() }.carrierProminentButton()
+                           message: "Ela gera suas chaves neste Mac. Nada sai daqui sem estar cifrado. Se você já usa o Carrier em outro dispositivo, receba a identidade dele com um código de vínculo.") {
+                HStack {
+                    Button("Usar código de vínculo…") { joining = true }
+                    Button("Criar identidade") { model.createIdentity() }.carrierProminentButton()
+                }
             }
         } else if model.contacts.isEmpty {
             EmptyStateView(icon: "person.2", title: "Nenhum contato ainda",

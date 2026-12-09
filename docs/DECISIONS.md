@@ -468,3 +468,30 @@ users. From now on:
 - **Rejected:** a QR code on Windows (most PCs have no camera; the 26 characters are typed), the
   code in the clipboard (clipboard history would keep it), and keeping the history out of the link
   until the operation log exists (an empty new device is not useful).
+
+## D-030 · Device linking on macOS and iOS
+**Date:** 2026-12-09 · **Status:** accepted · implements D-029 on the Apple apps
+
+- **What.** `CarrierCore/Linking` ports `Carrier.Core.Linking`: link code, UDP discovery, the
+  session and the messages of [PROTOCOL.md §7](../protocol/PROTOCOL.md), checked against the
+  `link` vector and over the loopback network, so a Mac or iPhone links with Windows in either
+  direction. Sockets are BSD sockets on a thread of their own, cancelled with the calling task.
+- **BLAKE2b.** CryptoKit has no BLAKE2b, which §7.2 uses for the discovery key, the port and the
+  announcement tag. Rather than add libsodium to the package (and to the Xcode project) for these
+  three values, `Blake2b.swift` implements RFC 7693 (keyed, 1–64 bytes out), checked against RFC
+  7693 Appendix A, Python's `hashlib` and the `link` vector. It is not used for any secret beyond
+  discovery: the session keys still come from CryptoKit (X25519, HKDF-SHA256, ChaCha20-Poly1305).
+- **Storage.** The sync key lives in the Keychain next to the identity
+  (`app.carrier.sync-key`, this device only); `devices.json` keeps the linked devices.
+- **UI.** macOS: **Ajustes → Conta → Dispositivos vinculados** and **Usar código de vínculo…**
+  in the same tab and in the main window without an identity. iOS: **Ajustes → Dispositivos
+  vinculados** and **Já uso o Carrier em outro dispositivo** on the welcome screen. Both show the
+  code as text and as a QR code; the iPhone also reads the QR code with the camera.
+- **iOS limitation.** iOS lets an app send or receive UDP broadcast only with the
+  `com.apple.developer.networking.multicast` entitlement, which Apple grants on request and which a
+  free Apple ID cannot have. Without it an iPhone cannot discover or announce, so linking works on
+  the simulator and on Macs but not on a phone until the entitlement is granted and added to the
+  target. Unicast (the TCP session) needs only the local network permission
+  (`NSLocalNetworkUsageDescription`), which both apps now declare.
+- **Not ported:** the Windows `crash.log`. macOS and iOS already keep crash reports
+  (Console → Crash Reports, or Settings → Privacy → Analytics on iPhone).
