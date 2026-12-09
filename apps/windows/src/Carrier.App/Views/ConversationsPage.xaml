@@ -265,7 +265,7 @@
                     Grid.Column="2"
                     Click="OnVerifyClick"
                     Content="Verificar chave"
-                    ToolTipService.ToolTip="Comparar o nÃºmero de seguranÃ§a com o contato" />
+                    ToolTipService.ToolTip="Comparar o número de segurança com o contato" />
             </Grid>
 
             <InfoBar
@@ -273,7 +273,7 @@
                 Margin="20,12,20,0"
                 IsClosable="False"
                 IsOpen="{x:Bind views:BindHelpers.Not(ViewModel.Device.IsConnected), Mode=OneWay}"
-                Message="As mensagens sÃ³ saem quando um Carrier estiver conectado pela USB, em ConfiguraÃ§Ãµes."
+                Message="As mensagens só saem quando um Carrier estiver conectado pela USB, em Configurações."
                 Severity="Warning"
                 Title="Nenhum dispositivo conectado" />
 
@@ -423,7 +423,7 @@
                     BorderThickness="0"
                     Click="OnSavePhotoClick"
                     Foreground="{ThemeResource CarrierOnScrimBrush}"
-                    ToolTipService.ToolTip="Salvar comoâ€¦ (Ctrl + S)">
+                    ToolTipService.ToolTip="Salvar como… (Ctrl + S)">
                     <FontIcon FontSize="16" Glyph="&#xE74E;" />
                 </Button>
                 <Button
@@ -470,7 +470,7 @@
                 AutomationProperties.Name="Foto anterior"
                 Click="OnPreviousPhotoClick"
                 Foreground="{ThemeResource CarrierOnScrimBrush}"
-                ToolTipService.ToolTip="Foto anterior (â†)">
+                ToolTipService.ToolTip="Foto anterior (←)">
                 <FontIcon FontSize="16" Glyph="&#xE76B;" />
             </Button>
             <Button
@@ -481,10 +481,10 @@
                 Margin="16,0"
                 HorizontalAlignment="Right"
                 VerticalAlignment="Center"
-                AutomationProperties.Name="PrÃ³xima foto"
+                AutomationProperties.Name="Próxima foto"
                 Click="OnNextPhotoClick"
                 Foreground="{ThemeResource CarrierOnScrimBrush}"
-                ToolTipService.ToolTip="PrÃ³xima foto (â†’)">
+                ToolTipService.ToolTip="Próxima foto (→)">
                 <FontIcon FontSize="16" Glyph="&#xE76C;" />
             </Button>
         </Grid>

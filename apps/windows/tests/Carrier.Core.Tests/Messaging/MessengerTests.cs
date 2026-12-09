@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using Carrier.Core.Crypto;
 using Carrier.Core.Link;
 using Carrier.Core.Messaging;
@@ -51,11 +51,11 @@ public sealed class MessengerTests : IDisposable
         Task<IncomingMessage> received = NextMessage(_bobMessenger);
         Task<OutgoingMessage> settled = Settled(_aliceMessenger);
 
-        _aliceMessenger.SendText(_bob.Address, "OlÃ¡, Bob!");
+        _aliceMessenger.SendText(_bob.Address, "Olá, Bob!");
 
         IncomingMessage incoming = await received.WaitAsync(Wait);
         Assert.Equal(_alice.Address, incoming.From);
-        Assert.Equal("OlÃ¡, Bob!", incoming.Content.Text);
+        Assert.Equal("Olá, Bob!", incoming.Content.Text);
         Assert.Equal(DeliveryState.Delivered, (await settled.WaitAsync(Wait)).State);
     }
 
@@ -222,7 +222,7 @@ public sealed class MessengerTests : IDisposable
         _air.Drop = _ => true;
         Task<OutgoingMessage> settled = Settled(_aliceMessenger);
 
-        _aliceMessenger.SendText(_bob.Address, "alÃ´?");
+        _aliceMessenger.SendText(_bob.Address, "alô?");
 
         OutgoingMessage message = await settled.WaitAsync(TimeSpan.FromSeconds(30));
         Assert.Equal(DeliveryState.NotConfirmed, message.State);
