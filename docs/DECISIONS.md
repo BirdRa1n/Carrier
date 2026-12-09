@@ -342,3 +342,13 @@ users. From now on:
   deliveries, a lost device connection and a downloaded update. Nothing is shown for the
   conversation the user is looking at. Clicking a message notification opens its conversation.
 
+
+## D-024 · The macOS app follows the STREAM channel-sharing rule
+**Date:** 2026-12-09 · **Status:** accepted · updates the per-app status of D-022
+
+- The Swift `Messenger` now sends STREAM rounds in bursts of at most 16 packets, listens between
+  bursts, holds its own transmissions while it hears a burst, ignores a NACK that arrives mid-round
+  and stops early on a complete ACK, as PROTOCOL.md §5.7 and D-022 describe. Both apps follow the
+  rule.
+- Its tests use the same half-duplex channel model as the Windows tests (a packet is lost if any
+  other transmission overlaps it), and the reply-during-a-photo test fails without the rule.

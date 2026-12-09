@@ -7,10 +7,6 @@ The Carrier messaging app for macOS 14 Sonoma or later, on Apple silicon and Int
 > passes every vector in `protocol/test-vectors/` and updates itself from GitHub Releases. Not yet:
 > groups, Developer ID signing and notarization.
 >
-> **Pending:** the STREAM channel-sharing rule (PROTOCOL.md §5.7, D-022: bursts of at most 16
-> packets, a listen window between bursts, and holding transmissions while a burst is heard). Until
-> the Swift `Messenger` follows it, messages sent to a Mac while it sends a photo can be lost.
->
 > The UI is in Brazilian Portuguese (pt-BR). Design: [docs/design/MACOS.md](../../docs/design/MACOS.md).
 
 ## Stack
@@ -38,7 +34,8 @@ apps/apple/
 │   ├── CarrierCore/        no UI, no platform I/O; meant to be shared with iOS
 │   │   ├── Protocol/       COBS, CRC-16, host frames and payloads, radio header, airtime
 │   │   ├── Crypto/         identity, base32, safety number, conversation key, packet cipher
-│   │   ├── Messaging/      content, ACK, Cauchy Reed-Solomon, Messenger (fragments, ACKs, STREAM)
+│   │   ├── Messaging/      content, ACK, Cauchy Reed-Solomon, Messenger (fragments, ACKs, STREAM in
+│   │   │                   bursts of 16 with listen windows, D-022)
 │   │   └── Link/           ByteLink, HostLinkClient
 │   ├── CCodec2/            Codec 2 1.2.0 speech codec (LGPL-2.1), vendored by vendor.py
 │   ├── CarrierVoice/       Codec 2 encode/decode of voice content, WAV, waveform levels

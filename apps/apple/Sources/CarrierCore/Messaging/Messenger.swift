@@ -65,6 +65,9 @@ public struct StreamLayer: Sendable {
 /// acknowledges incoming ones. A port of the Windows `Messenger`.
 public actor Messenger {
     public static let maxAttempts = 4
+    /// Packets per STREAM burst (§5.7, D-022). The radio is half-duplex: between bursts the sender
+    /// stops for `listenWindow` so the other side can talk (a reply, an ACK).
+    public static let streamBurstSize = 16
     /// Upper bound of the random delay a relay waits before repeating a packet (§4.3).
     private static let relayDelay: TimeInterval = 0.5
     private static let retention: TimeInterval = 600
@@ -84,6 +87,8 @@ public actor Messenger {
     private var awaitingAcks: [UInt32: (to: UInt32, waiter: OneShot<AckPayload>)] = [:]
     private var reassembly: [Key: Entry] = [:]
     private var streams: [Key: IncomingStream] = [:]
+    private var channelBusyUntil = Date.distantPast
+    private var lastHeardAt = Date.distantPast
     private var radioBusy = false
     private var radioQueue: [CheckedContinuation<Void, Never>] = []
 
@@ -109,6 +114,19 @@ public actor Messenger {
 
     /// Overrides the timeouts derived from the radio settings (tests).
     public func setTimings(ack: TimeInterval, gap: TimeInterval, repeatAck: TimeInterval) { timings = (ack, gap, repeatAck) }
+
+    private var channelTimings: (packetAirtime: TimeInterval, listenWindow: TimeInterval)?
+
+    /// Overrides the packet airtime and listen window derived from the radio settings (tests).
+    public func setChannelTimings(packetAirtime: TimeInterval, listenWindow: TimeInterval) { channelTimings = (packetAirtime, listenWindow) }
+
+    /// Airtime of a full 255-byte packet.
+    public var packetAirtime: TimeInterval { channelTimings?.packetAirtime ?? maxAirtime }
+    /// Pause after each STREAM burst: long enough for the other side to send one packet and for us
+    /// to acknowledge it (§5.7).
+    public var listenWindow: TimeInterval { channelTimings?.listenWindow ?? packetAirtime * 2 + 1 }
+    /// Longest a transmission waits for a burst it is hearing to end before going anyway.
+    private var maxDeferral: TimeInterval { packetAirtime * Double(Self.streamBurstSize) + listenWindow }
 
     /// How long to wait for an ACK after the last fragment went on air.
     public var ackTimeout: TimeInterval { timings?.ack ?? (maxAirtime + Self.relayDelay) * Double(ttl + 1) * 2 + 2 }
@@ -208,14 +226,24 @@ public actor Messenger {
         do {
             for round in 1...32 {
                 guard let transmitter else { return update(&status, .failed, "Nenhum dispositivo conectado.") }
-                let waiter = OneShot<AckPayload>()
+                var waiter = OneShot<AckPayload>()
                 awaitingAcks[status.messageId] = (status.to, waiter)
                 status.attempt = round
                 status.fragmentsSent = 0
                 status.fragmentsToSend = symbols.count
                 update(&status, .sending)
-                for start in stride(from: 0, to: symbols.count, by: PacketBudget.maxFragments) {
-                    let burst = Array(symbols[start..<min(start + PacketBudget.maxFragments, symbols.count)])
+                for start in stride(from: 0, to: symbols.count, by: Self.streamBurstSize) {
+                    let burst = Array(symbols[start..<min(start + Self.streamBurstSize, symbols.count)])
+                    if start > 0 {
+                        // Let the other side talk between bursts (§5.7).
+                        await listen()
+                        if case let .success(early)? = waiter.current {
+                            if early.isComplete { return update(&status, .delivered) }
+                            // A request made before this round ended is stale: wait for a fresh one.
+                            waiter = OneShot<AckPayload>()
+                            awaitingAcks[status.messageId] = (status.to, waiter)
+                        }
+                    }
                     // The first burst carries the stream id; every later burst gets a fresh msg_id (§5.7).
                     let burstId = first ? status.messageId : ids.allocate()
                     first = false
@@ -261,7 +289,9 @@ public actor Messenger {
 
     /// Processes a packet the device delivered (RX event).
     public func handle(_ packet: ReceivedPacket) {
-        guard let header = RadioHeader.parse(packet.packet), header.version == 0, header.destination == me.address,
+        guard let header = RadioHeader.parse(packet.packet) else { return }
+        noteChannelActivity(header)
+        guard header.version == 0, header.destination == me.address,
               header.flags.contains(.encrypted), let key = keyFor(header.source),
               let (_, plaintext) = PacketCipher.open(packet.packet, key: key) else { return }
         switch header.packetType {
@@ -404,10 +434,50 @@ public actor Messenger {
         _ = try? await transmitSerialized(transmitter, packet) // the sender will time out and retry
     }
 
+    // MARK: Sharing the channel (§5.7, D-022)
+
+    /// Remembers when the channel was last heard and, for a fragment, when its burst should end.
+    /// The sender of a burst cannot hear while it transmits, so anything sent before the burst's
+    /// last packet is lost.
+    private func noteChannelActivity(_ header: RadioHeader) {
+        let now = Date()
+        lastHeardAt = now
+        if header.flags.contains(.fragment), header.fragmentCount > 0 {
+            let remaining = Int(header.fragmentCount) - 1 - Int(header.fragmentIndex)
+            channelBusyUntil = remaining > 0 ? now.addingTimeInterval(packetAirtime * Double(remaining) + Self.relayDelay) : now
+        }
+    }
+
+    /// Waits until a burst we are hearing has ended, or at most `maxDeferral`.
+    private func waitForClearChannel() async {
+        let deadline = Date().addingTimeInterval(maxDeferral)
+        while true {
+            let now = Date()
+            let wait = min(channelBusyUntil, deadline).timeIntervalSince(now)
+            if wait <= 0 { return }
+            try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+        }
+    }
+
+    /// The pause between two STREAM bursts: `listenWindow`, extended while the other side is still
+    /// talking, up to twice the window.
+    private func listen() async {
+        let window = listenWindow
+        let limit = Date().addingTimeInterval(window * 2)
+        try? await Task.sleep(nanoseconds: UInt64(window * 1_000_000_000))
+        let quiet = packetAirtime / 2 + 0.3
+        while true {
+            let now = Date()
+            if now.timeIntervalSince(lastHeardAt) >= quiet || now >= limit { return }
+            try? await Task.sleep(nanoseconds: UInt64(quiet * 1_000_000_000))
+        }
+    }
+
     // MARK: Helpers
 
-    /// One packet at a time on the radio.
+    /// One packet at a time on the radio, never over a burst we are hearing.
     private func transmitSerialized(_ transmitter: RadioTransmitter, _ packet: Data) async throws -> TxResult {
+        await waitForClearChannel()
         if radioBusy {
             await withCheckedContinuation { radioQueue.append($0) }
         } else {

@@ -48,6 +48,9 @@ final class OneShot<T: Sendable>: @unchecked Sendable {
         c?.resume(with: value)
     }
 
+    /// The result, if it has already arrived.
+    var current: Result<T, Error>? { lock.withLock { result } }
+
     func wait(timeout: TimeInterval, onTimeout: @escaping @Sendable () -> Error) async throws -> T {
         let timer = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(max(timeout, 0) * 1_000_000_000))
