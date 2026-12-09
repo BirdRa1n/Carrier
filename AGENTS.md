@@ -69,6 +69,7 @@ session. Do not commit or switch branches unless the user asks.
 | Windows release | `apps/windows/build/pack.ps1 -Version <x.y.z-beta.n> -Arch x64` (needs `vpk`) | see `docs/UPDATES.md` |
 | macOS | `swift build --package-path apps/apple` | `swift test --package-path apps/apple` |
 | macOS app bundle | `apps/apple/build/make-app.sh <x.y.z-beta.n>` (universal, ad hoc signed) | `open apps/apple/.build/Carrier.app --args --demo` |
+| macOS release | `apps/apple/build/pack.sh <x.y.z-beta.n>` (needs `vpk`; feed + DMG) | see `docs/UPDATES.md` |
 
 Update this table when new projects appear or the commands change.
 

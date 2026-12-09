@@ -11,7 +11,7 @@ How Carrier ships new versions, and how the apps keep themselves up to date.
 | What | Where it is published | How it reaches the user |
 |---|---|---|
 | **Windows app** | [GitHub Releases](https://github.com/BirdRa1n/Carrier/releases) | The installed app finds, downloads and installs new versions by itself |
-| **macOS app** *(planned)* | Same GitHub release | Same updater (Velopack supports macOS) |
+| **macOS app** | Same GitHub release (DMG) | Same Velopack feed; the app finds, downloads and installs new versions by itself |
 | **Android app** *(planned)* | Same GitHub release (APK), and later an app store | To be defined with the Android app |
 | **Device firmware** | The project website <!-- TODO: website URL --> | Downloaded and flashed by the user (see [firmware/README.md](../firmware/README.md)) |
 
@@ -76,6 +76,34 @@ go with it.
 The installer is per-user and needs no administrator rights. It creates Start menu and desktop
 shortcuts.
 
+## How the macOS app updates itself
+
+The macOS app reads the same kind of feed, `releases.osx.json`, with a small Swift client
+(`apps/apple/Sources/CarrierMac/Services/Updater.swift`, D-020), because Velopack has no Swift SDK.
+
+1. **Check.** 20 seconds after start, and then every 6 hours, it lists the 10 newest GitHub
+   releases (pre-releases included) and reads `releases.osx.json` from each.
+2. **Download.** When a newer version exists, it downloads that version's **full** package to
+   `~/Library/Caches/velopack/CarrierMessenger/packages/` and checks its SHA-256.
+3. **Stage.** A banner **Atualização pronta** (*Update ready*) appears above the conversation, with
+   **Reiniciar e atualizar** (*Restart and update*), **Novidades** (*What's new*) and **Depois**
+   (*Later*). **Ajustes → Atualizações** (*Settings → Updates*) shows the same state, the
+   **Atualizar automaticamente** switch and **Procurar atualizações** (*Check for updates*), which
+   is also in the Carrier menu.
+4. **Install.** The app runs `UpdateMac apply`, which waits for Carrier to exit, swaps the bundle
+   atomically and, from the banner, reopens it. If the user just quits, the update is installed
+   without reopening. Nothing restarts the app on its own.
+
+Copies run from `swift run`, Xcode or `make-app.sh` alone have no `UpdateMac`, so the updater stays
+off and Settings says so. Only a copy packed by `pack.sh` (the DMG or the zip) updates itself.
+
+**First launch.** The app is signed ad hoc and not notarized while it is in development (D-020).
+macOS blocks the first launch; open **System Settings → Privacy & Security** and choose **Open
+Anyway**. Updates do not ask again.
+
+Data stays in `~/Library/Application Support/Carrier` and the keys in the Keychain; updating or
+deleting the app does not touch them.
+
 ## Release assets
 
 `vpk` (the Velopack CLI) produces these files for each Windows architecture:
@@ -89,9 +117,18 @@ shortcuts.
 | `releases.win-x64.json`, `assets.win-x64.json`, `RELEASES-win-x64` | The update feed the installed app reads |
 
 Replace `x64` with `arm64` for Windows on Arm. The channel names (`win-x64`, `win-arm64`) keep each
-architecture on its own feed, so an x64 install never downloads an Arm package. The macOS and
-Android builds will add their own files to the same release (for macOS, a Velopack channel such as
-`osx-arm64`).
+architecture on its own feed, so an x64 install never downloads an Arm package. The Android
+build will add its own files to the same release.
+
+The macOS build adds, in the `osx` channel (one universal package for Apple silicon and Intel):
+
+| File | Purpose |
+|---|---|
+| `Carrier-<version>-macOS.dmg` | Disk image for new users: drag Carrier to Applications |
+| `CarrierMessenger-osx-Portable.zip` | The same app as a zip |
+| `CarrierMessenger-<version>-osx-full.nupkg` | Full update package (the one the app downloads) |
+| `CarrierMessenger-<version>-osx-delta.nupkg` | Delta from the previous release (not used by the macOS app yet) |
+| `releases.osx.json`, `assets.osx.json` | The update feed the installed app reads |
 
 ## Publishing a release
 
@@ -112,6 +149,8 @@ Android builds will add their own files to the same release (for macOS, a Velopa
 4. The [Release workflow](../.github/workflows/release.yml) then:
    - creates the GitHub release (a pre-release when the tag has a suffix such as `-beta.1`), with
      your notes followed by GitHub's generated list of changes;
+   - on macOS: runs the tests on an Intel runner too, then builds the universal app, packs it with
+     `apps/apple/build/pack.sh` and uploads the feed, packages and DMG;
    - for each of `x64` and `arm64`: runs the tests, downloads the previous release so it can build a
      delta, runs [`apps/windows/build/pack.ps1`](../apps/windows/build/pack.ps1) and uploads the
      result with `vpk upload github --merge`.
@@ -133,6 +172,18 @@ dotnet tool install -g vpk --version 1.2.161
 
 The output goes to `apps/windows/artifacts/releases/` (ignored by git).
 
+### Building a macOS release locally
+
+```sh
+dotnet tool install -g vpk --version 1.2.161
+```
+
+```sh
+apps/apple/build/pack.sh 0.2.0-beta.1
+```
+
+The output (feed, packages, zip and DMG) goes to `apps/apple/.build/releases/` (ignored by git).
+
 ### Testing the updater without publishing
 
 The `CARRIER_UPDATE_URL` environment variable points an installed app at another feed: a local
@@ -152,6 +203,10 @@ folder or an `http(s)` URL that contains `releases.win-<arch>.json`.
 
 Velopack writes its log to `%LOCALAPPDATA%\velopack\velopack_CarrierMessenger.log`.
 
+On macOS the same variable works: pack version A, copy its app from the zip to a folder, pack
+version B into the same output folder, then run
+`CARRIER_UPDATE_URL="$PWD/apps/apple/.build/releases" /path/to/Carrier.app/Contents/MacOS/Carrier`.
+
 ## Channels
 
 Today there is one channel per architecture, and it follows pre-releases (`beta`). When the first
@@ -166,7 +221,7 @@ stable version ships, the plan is:
 - Packages are downloaded over HTTPS from GitHub, and Velopack checks each package's SHA-256
   against the feed before applying it.
 - The installers and binaries are **not code-signed yet**, so Windows SmartScreen warns on the
-  first install. Signing (for example with Azure Trusted Signing, which `vpk pack` supports) is
+  first install, and macOS asks to allow the app once in Privacy & Security. Signing (for example with Azure Trusted Signing, which `vpk pack` supports) is
   planned before the stable release.
 - The updater only reads the public release feed and downloads packages from it. It sends nothing
   about the user, and never touches keys or messages. See also [SECURITY.md](SECURITY.md).

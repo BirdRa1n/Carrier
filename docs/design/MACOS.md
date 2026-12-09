@@ -40,6 +40,16 @@ or Classic on macOS 14–15) and **Modo escuro** (*Dark mode*).
 Without a device, a glass banner "Nenhum dispositivo conectado" (*No device connected*) with a
 "Conectar…" (*Connect…*) button sits at the top of the conversation.
 
+When an update has been downloaded, a glass banner **Atualização pronta** (*Update ready*) sits at
+the top of the conversation column, with **Novidades** (*What's new*), **Depois** (*Later*) and
+**Reiniciar e atualizar** (*Restart and update*).
+
+## App icon
+
+The Windows mark (a dot and two arcs, white) on a blue gradient squircle, drawn on Apple's macOS icon
+grid by `apps/apple/build/make-icon.swift`. No SF Symbols: Apple's licence does not allow them in
+app icons.
+
 ## Menu bar extra
 
 An antenna icon (filled when there are unread messages) opens a glass panel: device status and a
@@ -50,7 +60,8 @@ keeps the app and the radio link running. Notifications carry a "Responder" (*Re
 
 ## Settings
 
-Tabs **Dispositivo** (*Device*), **Conta** (*Account*) and **Sobre** (*About*):
+Tabs **Dispositivo** (*Device*), **Conta** (*Account*), **Atualizações** (*Updates*) and **Sobre**
+(*About*):
 
 - **Dispositivo:** USB/Bluetooth segmented control; USB lists `/dev/cu.*` ports (CH340, CP210x,
   FTDI first) with "Feche o monitor serial…" (*Close the serial monitor…*); Bluetooth scans for the
@@ -58,5 +69,8 @@ Tabs **Dispositivo** (*Device*), **Conta** (*Account*) and **Sobre** (*About*):
   Bluetooth*). Radio parameters with "Aplicar no dispositivo" (*Apply to device*) and the warning
   "Todos os nós precisam usar a mesma configuração." Relay switch and the fixed airtime limit.
 - **Conta:** address, contact code with "Copiar" (*Copy*) and a QR code; delete identity.
+- **Atualizações:** installed version, status line, **Procurar atualizações** (*Check for
+  updates*) or **Reiniciar e atualizar** (*Restart and update*), and the **Atualizar
+  automaticamente** (*Update automatically*) switch.
 - **Sobre:** app, firmware and protocol versions, processor (Apple silicon or Intel) and visual
   style (Liquid Glass or Classic).

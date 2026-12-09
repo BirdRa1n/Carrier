@@ -257,3 +257,28 @@ users. From now on:
   and macOS support for SPP is poor.
 - **Build:** SwiftPM, packaged into `Carrier.app` by `apps/apple/build/make-app.sh`, so the app
   builds from the command line without a checked-in Xcode project. The package also opens in Xcode.
+
+## D-020 · macOS releases: Velopack feed, small Swift client, DMG, no signing during development
+**Date:** 2026-12-08 · **Status:** accepted · details in [UPDATES.md](UPDATES.md#how-the-macos-app-updates-itself)
+
+- **Same feed as Windows (D-018).** `vpk pack` packs the universal `Carrier.app` into the `osx`
+  channel of the same GitHub release: `releases.osx.json`, full and delta `.nupkg`, a portable zip.
+  It adds `UpdateMac` (which swaps the bundle atomically) and `sq.version` to the bundle.
+- **Client written in Swift.** Velopack has no Swift SDK, and its C library would add a prebuilt
+  Rust binary to the package. The app-side work is small, so `Updater.swift` does it: read
+  `releases.osx.json` from the latest releases, download the newest **full** package, check its
+  SHA-256, and run `UpdateMac apply --waitPid <pid> --package <file>`. Deltas are not used: the
+  macOS package is a few MB. The `UpdateMac` command line is pinned by `VPK_VERSION` in the
+  workflow; recheck it when upgrading.
+- **Behaviour as on Windows:** check 20 s after start and every 6 h, download in the background,
+  banner **Atualização pronta** with **Reiniciar e atualizar**. Without a restart, the update is
+  installed when the user quits the app (the Velopack SDK on Windows does it at the next start).
+- **Distribution:** a drag-to-Applications DMG built from the packed app, so a copy installed from it
+  updates itself. No `.pkg` installer (`--noInst`).
+- **No code signing or notarization while the app is in development.** The app is signed ad hoc
+  (`--signAppIdentity -`). Gatekeeper blocks the first launch; the user allows it once in **System
+  Settings → Privacy & Security → Open Anyway**. Updates are downloaded by the app, which does not
+  quarantine them, so they open without asking again. Developer ID signing and notarization come
+  before the stable release.
+- **Rejected:** Sparkle (a second update system, an EdDSA key to manage, and its own appcast to
+  host); an App Store release (sandbox restrictions on serial ports, review cycle during the beta).
