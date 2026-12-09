@@ -1,7 +1,7 @@
 import Foundation
 
 public enum MessageContentType: UInt8, Sendable, Codable {
-    case text = 0x01, image = 0x02, groupInvite = 0x03, readReceipt = 0x04
+    case text = 0x01, image = 0x02, groupInvite = 0x03, readReceipt = 0x04, voice = 0x05
 }
 
 public enum ImageMime: UInt8, Sendable, Codable {
@@ -36,6 +36,45 @@ public struct ImageContent: Sendable, Equatable {
     public static func isValidSize(_ w: Int, _ h: Int) -> Bool { (1...maxDimension).contains(w) && (1...maxDimension).contains(h) }
 }
 
+/// Codec 2 modes allowed in voice content (PROTOCOL.md §5.5). The raw value is the Codec 2 mode number.
+public enum VoiceMode: UInt8, Sendable, Codable, CaseIterable {
+    case mode1200 = 5
+    case mode700C = 8
+
+    public var bytesPerFrame: Int { self == .mode1200 ? 6 : 4 }
+    public static let frameMs = 40
+    public static let samplesPerFrame = 320
+    public static let sampleRate = 8000
+
+    /// 1200 at SF7–SF10; 700C at SF11–SF12.
+    public static func forSpreadingFactor(_ sf: UInt8) -> VoiceMode { sf >= 11 ? .mode700C : .mode1200 }
+    /// 30 s, or 15 s at SF11–SF12.
+    public static func maxSeconds(spreadingFactor sf: UInt8) -> Int { sf >= 11 ? 15 : 30 }
+}
+
+/// Voice content of §5.5: `codec u8` (1 = Codec 2), `mode u8`, `frame_count u16`, then the frames.
+public struct VoiceContent: Sendable, Equatable {
+    public static let codecCodec2: UInt8 = 1
+    public static let headerLength = 4
+    public static let maxFrames = 750
+
+    public var codec: UInt8
+    public var mode: VoiceMode
+    public var frames: Data
+
+    public init(codec: UInt8 = VoiceContent.codecCodec2, mode: VoiceMode, frames: Data) {
+        self.codec = codec
+        self.mode = mode
+        self.frames = frames
+    }
+
+    public var frameCount: Int { frames.count / mode.bytesPerFrame }
+    public var durationMs: Int { frameCount * VoiceMode.frameMs }
+
+    /// Plaintext length of a voice message with `frames` frames (content type included).
+    public static func contentLength(frames: Int, mode: VoiceMode) -> Int { 1 + headerLength + frames * mode.bytesPerFrame }
+}
+
 /// Decrypted content of a DATA message (PROTOCOL.md §5.5): `content_type u8` and its data.
 public struct MessageContent: Sendable, Equatable {
     public var type: UInt8
@@ -55,6 +94,25 @@ public struct MessageContent: Sendable, Equatable {
         body.appendLE(UInt16(image.height))
         body.append(image.data)
         return MessageContent(type: MessageContentType.image.rawValue, body: body)
+    }
+
+    public static func voice(_ voice: VoiceContent) throws -> MessageContent {
+        let count = voice.frameCount
+        guard voice.codec == VoiceContent.codecCodec2, (1...VoiceContent.maxFrames).contains(count),
+              voice.frames.count == count * voice.mode.bytesPerFrame else { throw HostPayloadError(description: "Invalid voice content.") }
+        var body = Data([voice.codec, voice.mode.rawValue])
+        body.appendLE(UInt16(count))
+        body.append(voice.frames)
+        return MessageContent(type: MessageContentType.voice.rawValue, body: body)
+    }
+
+    /// `nil` when the codec or mode is unknown or the length does not match `frame_count`.
+    public var voice: VoiceContent? {
+        guard type == MessageContentType.voice.rawValue, body.count > VoiceContent.headerLength,
+              body.byte(0) == VoiceContent.codecCodec2, let mode = VoiceMode(rawValue: body.byte(1)) else { return nil }
+        let count = Int(body.readLE16(2))
+        guard count > 0, body.count == VoiceContent.headerLength + count * mode.bytesPerFrame else { return nil }
+        return VoiceContent(mode: mode, frames: body.sub(from: VoiceContent.headerLength))
     }
 
     public var text: String? { type == MessageContentType.text.rawValue ? String(decoding: body, as: UTF8.self) : nil }

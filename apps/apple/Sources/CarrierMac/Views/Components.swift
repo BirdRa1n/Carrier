@@ -85,6 +85,12 @@ enum Formats {
     static func hops(_ hops: Int) -> String { hops == 0 ? "direto" : hops == 1 ? "via 1 salto" : "via \(hops) saltos" }
 
     /// Caption under a bubble (docs/design/THEMES.md, "Conversations screen states").
+    /// `0:07`, `1:05`.
+    static func duration(_ ms: Int) -> String {
+        let s = Int((Double(ms) / 1000).rounded())
+        return String(format: "%d:%02d", s / 60, s % 60)
+    }
+
     static func caption(_ m: ChatMessage) -> String {
         var parts = [time.string(from: m.date)]
         if let bytes = m.imageBytes { parts.append(Formats.bytes(bytes)) }

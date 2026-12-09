@@ -245,7 +245,7 @@ struct AboutSettings: View {
                 LabeledContent("Processador", value: Self.architecture)
                 LabeledContent("Visual", value: Self.glassAvailable ? "Liquid Glass" : "Clássico (macOS anterior ao 26)")
             } footer: {
-                Text("Carrier é software beta e ainda não passou por auditoria independente.").font(.caption)
+                Text("Carrier é software beta e ainda não passou por auditoria independente. As mensagens de voz usam o Codec 2 (LGPL-2.1), de David Rowe e colaboradores.").font(.caption)
             }
         }
         .formStyle(.grouped)

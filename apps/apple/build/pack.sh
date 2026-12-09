@@ -17,7 +17,7 @@ case "$NOTES" in ""|/*) ;; *) NOTES="$PWD/$NOTES" ;; esac
 mkdir -p "$OUT"
 set -- --packId CarrierMessenger --packVersion "$VERSION" --packTitle Carrier \
     --packDir "$ROOT/.build/Carrier.app" --mainExe Carrier --channel osx \
-    --signAppIdentity - --noInst --outputDir "$OUT"
+    --signAppIdentity - --signEntitlements "$ROOT/build/Carrier.entitlements" --noInst --outputDir "$OUT"
 [ -n "$NOTES" ] && set -- "$@" --releaseNotes "$NOTES"
 vpk pack "$@"
 

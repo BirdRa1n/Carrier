@@ -1,5 +1,6 @@
 import AppKit
 import CarrierCore
+import CarrierVoice
 import CarrierTransport
 import Foundation
 import UserNotifications
@@ -227,6 +228,44 @@ final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelega
         }
     }
 
+    /// Records → encodes with the mode for the current spreading factor → sends (PROTOCOL.md §5.5).
+    func sendVoice(_ samples: [Int16], to address: UInt32) {
+        let mode = VoiceMode.forSpreadingFactor(radio.spreadingFactor)
+        let maxFrames = VoiceMode.maxSeconds(spreadingFactor: radio.spreadingFactor) * 1000 / VoiceMode.frameMs
+        guard let voice = VoiceCodec.encode(samples, mode: mode, maxFrames: maxFrames) else { return }
+        let file = saveVoice(voice)
+        if isDemo {
+            // No radio in the demo: show the message as delivered so it can be played back.
+            append(ChatMessage(contact: address, outgoing: true, date: Date(), messageId: 0, voiceFile: file, voiceMs: voice.durationMs, state: .delivered))
+            return
+        }
+        guard let messenger else { return }
+        Task {
+            do {
+                let status = try await messenger.send(to: address, content: try .voice(voice))
+                append(ChatMessage(contact: address, outgoing: true, date: Date(), messageId: status.messageId,
+                                   voiceFile: file, voiceMs: voice.durationMs, state: .sending))
+                deliveryChanged(status)
+            } catch {
+                lastError = error.localizedDescription
+            }
+        }
+    }
+
+    /// The voice content of a message, read from its file.
+    func voice(of message: ChatMessage) -> VoiceContent? {
+        guard let file = message.voiceFile,
+              let body = try? Data(contentsOf: AppPaths.media.appendingPathComponent(file)) else { return nil }
+        return MessageContent(type: MessageContentType.voice.rawValue, body: body).voice
+    }
+
+    private func saveVoice(_ voice: VoiceContent) -> String? {
+        guard let content = try? MessageContent.voice(voice) else { return nil }
+        let name = UUID().uuidString + ".c2"
+        try? content.body.write(to: AppPaths.media.appendingPathComponent(name), options: .atomic)
+        return name
+    }
+
     private func received(_ msg: IncomingMessage) {
         guard contact(msg.from) != nil else { return }
         incoming[msg.from] = nil
@@ -234,6 +273,9 @@ final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelega
                                hops: msg.hops, rssi: Int(msg.rssi), snr: msg.snr)
         if let text = msg.content.text {
             chat.text = text
+        } else if let voice = msg.content.voice {
+            chat.voiceFile = saveVoice(voice)
+            chat.voiceMs = voice.durationMs
         } else if let image = msg.content.image, ImageCodec.decode(image) != nil {
             chat.imageFile = saveMedia(image)
             chat.imageWidth = image.width
@@ -301,6 +343,18 @@ final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelega
             ChatMessage(contact: ana, outgoing: false, date: at(1), messageId: 3, text: "Chego no abrigo às 16h. Manda a foto do mapa?", hops: 2, rssi: -104, snr: 4.5),
             ChatMessage(contact: ana, outgoing: true, date: now, messageId: 4, text: "Mandando agora, são 14 pedaços.", state: .sending, attempt: 1, fragmentsSent: 7, fragmentsToSend: 14),
         ]
+        // A short synthetic "voice" (a voiced tone with a syllable rhythm), so the bubble can be reviewed.
+        let tone = (0..<(7 * VoiceCodec.sampleRate)).map { i -> Int16 in
+            let t = Double(i) / Double(VoiceCodec.sampleRate)
+            let syllables = max(0, sin(2 * .pi * 1.6 * t)) * (0.6 + 0.4 * sin(2 * .pi * 0.3 * t))
+            var v = 0.0
+            for h in 1...6 { v += sin(2 * .pi * 130 * Double(h) * t) / Double(h) }
+            return Int16(v * 7000 * syllables)
+        }
+        if let voice = VoiceCodec.encode(tone, mode: .mode1200) {
+            messages[ana]!.insert(ChatMessage(contact: ana, outgoing: false, date: at(3), messageId: 7, voiceFile: saveVoice(voice),
+                                              voiceMs: voice.durationMs, hops: 2, rssi: -106, snr: 3.2), at: 2)
+        }
         messages[contacts[1].address] = [ChatMessage(contact: contacts[1].address, outgoing: false, date: at(26), messageId: 9, text: "Rádio 2 sem bateria", hops: 0, rssi: -71, snr: 9)]
         messages[contacts[3].address] = [ChatMessage(contact: contacts[3].address, outgoing: true, date: at(60 * 20), messageId: 5, text: "Alguém na escuta?", state: .notConfirmed)]
         unread = [contacts[1].address]
@@ -466,7 +520,7 @@ final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelega
         guard notificationsAvailable, let contact = contact(message.contact) else { return }
         let content = UNMutableNotificationContent()
         content.title = contact.name
-        content.body = message.text ?? "Foto"
+        content.body = message.summary
         content.subtitle = message.hops.map { $0 == 0 ? "direto" : "via \($0) saltos" } ?? ""
         content.categoryIdentifier = "message"
         content.userInfo = ["contact": Int(message.contact)]

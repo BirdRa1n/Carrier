@@ -105,6 +105,16 @@ final class VectorTests: XCTestCase {
                 plaintext = content.encode()
                 XCTAssertEqual(plaintext.hex, expected["plaintext"] as! String)
                 XCTAssertEqual(MessageContent.decode(plaintext)?.image, image)
+            } else if input["type"] as? String == "voice" {
+                let voice = VoiceContent(codec: UInt8(input["codec"] as! Int), mode: VoiceMode(rawValue: UInt8(input["mode"] as! Int))!,
+                                         frames: hex(input["frames"]))
+                XCTAssertEqual(voice.frameCount, input["frame_count"] as! Int)
+                XCTAssertEqual(voice.durationMs, expected["duration_ms"] as! Int)
+                plaintext = try MessageContent.voice(voice).encode()
+                XCTAssertEqual(plaintext.hex, expected["plaintext"] as! String)
+                XCTAssertEqual(MessageContent.decode(plaintext)?.voice, voice)
+                // A length that does not match frame_count is discarded.
+                XCTAssertNil(MessageContent.decode(plaintext.dropLast())?.voice)
             } else {
                 plaintext = hex(input["plaintext"])
             }

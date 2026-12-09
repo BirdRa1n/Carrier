@@ -5,7 +5,10 @@ import Security
 /// `~/Library/Application Support/Carrier`, created on first use.
 enum AppPaths {
     static let root: URL = {
-        let url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Carrier", isDirectory: true)
+        // --demo keeps everything in a temporary folder, so it never touches the real profile.
+        let url = CommandLine.arguments.contains("--demo")
+            ? FileManager.default.temporaryDirectory.appendingPathComponent("CarrierDemo", isDirectory: true)
+            : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Carrier", isDirectory: true)
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }()
@@ -119,6 +122,9 @@ struct ChatMessage: Codable, Identifiable, Hashable {
     var imageHeight: Int?
     var imageBytes: Int?
     var isPreview = false
+    /// Voice content (§5.5, without the content type byte) under `AppPaths.media`.
+    var voiceFile: String?
+    var voiceMs: Int?
     // Outgoing
     var state: DeliveryState?
     var attempt = 0
@@ -141,5 +147,14 @@ enum JsonStore {
     static func save<T: Encodable>(_ value: T, _ name: String) {
         guard let data = try? JSONEncoder().encode(value) else { return }
         try? data.write(to: AppPaths.file(name), options: .atomic)
+    }
+}
+
+extension ChatMessage {
+    /// One line for lists and notifications.
+    var summary: String {
+        if let text { return text }
+        if let ms = voiceMs { return "Mensagem de voz · \(Formats.duration(ms))" }
+        return "Foto"
     }
 }

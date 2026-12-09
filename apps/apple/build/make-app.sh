@@ -24,6 +24,6 @@ done
 cp build/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 sed -e "s/__VERSION__/${VERSION%%-*}/" -e "s/__BUILD__/$BUILD/" -e "s/__FULLVERSION__/$VERSION/" build/Info.plist > "$APP/Contents/Info.plist"
 
-codesign --force --sign - --options runtime "$APP"
+codesign --force --sign - --options runtime --entitlements build/Carrier.entitlements "$APP"
 lipo -info "$APP/Contents/MacOS/Carrier"
 echo "Built $APP ($VERSION)"

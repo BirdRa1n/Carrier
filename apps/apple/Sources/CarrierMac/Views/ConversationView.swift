@@ -1,5 +1,6 @@
 import AppKit
 import CarrierCore
+import CarrierVoice
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -13,6 +14,7 @@ struct ConversationView: View {
     @State private var photo: CGImage?
     @State private var viewing: ChatMessage?
     @FocusState private var composerFocused: Bool
+    @StateObject private var recorder = VoiceRecorder()
 
     private var history: [ChatMessage] { model.messages[contact.address] ?? [] }
 
@@ -41,7 +43,10 @@ struct ConversationView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             if !model.isConnected { noDeviceBanner }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { composer }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if recorder.isRecording { recordingBar } else { composer }
+        }
+        .onDisappear { recorder.cancel() }
         .navigationTitle(contact.name)
         .navigationSubtitle(contact.verified ? "Criptografado de ponta a ponta" : "Chave não verificada")
         .toolbar {
@@ -101,6 +106,17 @@ struct ConversationView: View {
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(packets > 1 ? CarrierColor.warning : .secondary)
                 .help("Bytes da mensagem e pacotes de rádio necessários")
+            if draft.isEmpty {
+                Button(action: startRecording) {
+                    Image(systemName: "mic.fill")
+                        .font(.body)
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .help("Gravar mensagem de voz")
+                .accessibilityLabel("Gravar mensagem de voz")
+            }
             Button(action: send) {
                 Image(systemName: "arrow.up")
                     .fontWeight(.bold)
@@ -119,6 +135,74 @@ struct ConversationView: View {
         .padding(.horizontal, 18)
         .padding(.bottom, 14)
         .padding(.top, 6)
+    }
+
+    // MARK: Voice
+
+    private var voiceMode: VoiceMode { VoiceMode.forSpreadingFactor(model.radio.spreadingFactor) }
+    private var voiceLimit: Int { VoiceMode.maxSeconds(spreadingFactor: model.radio.spreadingFactor) }
+
+    /// Content length and packets of what has been recorded so far.
+    private var recordedPackets: (bytes: Int, packets: Int) {
+        let frames = max(1, Int(recorder.elapsed * 1000) / VoiceMode.frameMs)
+        let bytes = VoiceContent.contentLength(frames: min(frames, voiceLimit * 1000 / VoiceMode.frameMs), mode: voiceMode)
+        return (bytes, PacketBudget.packetsFor(bytes))
+    }
+
+    private var recordingBar: some View {
+        let cost = recordedPackets
+        return HStack(spacing: 10) {
+            Button(action: recorder.cancel) {
+                Image(systemName: "xmark")
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .help("Descartar gravação")
+            .accessibilityLabel("Descartar gravação")
+            Circle().fill(CarrierColor.danger).frame(width: 9, height: 9)
+                .opacity(Int(recorder.elapsed * 2) % 2 == 0 ? 1 : 0.35)
+            Text("\(Formats.duration(Int(recorder.elapsed * 1000))) / \(Formats.duration(voiceLimit * 1000))")
+                .font(.body.monospacedDigit())
+            LevelMeter(level: recorder.level)
+            Spacer()
+            Text("\(Formats.bytes(cost.bytes)) · \(cost.packets) \(cost.packets == 1 ? "pacote" : "pacotes")")
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(cost.packets > 7 ? CarrierColor.warning : .secondary)
+                .help(voiceMode == .mode1200 ? "Codec 2 a 1200 bit/s" : "Codec 2 a 700 bit/s (SF11–SF12)")
+            Button(action: finishRecording) {
+                Image(systemName: "arrow.up")
+                    .fontWeight(.bold)
+                    .frame(width: 22, height: 22)
+            }
+            .carrierProminentButton()
+            .buttonBorderShape(.circle)
+            .keyboardShortcut(.return, modifiers: [])
+            .accessibilityLabel("Enviar mensagem de voz")
+        }
+        .padding(.leading, 10)
+        .padding(.trailing, 6)
+        .padding(.vertical, 6)
+        .carrierGlass(in: RoundedRectangle(cornerRadius: 22))
+        .padding(.horizontal, 18)
+        .padding(.bottom, 14)
+        .padding(.top, 6)
+    }
+
+    private func startRecording() {
+        VoicePlayer.shared.stop()
+        Task {
+            if let error = await recorder.start(maxSeconds: voiceLimit, onLimit: finishRecording) {
+                model.lastError = error
+            }
+        }
+    }
+
+    private func finishRecording() {
+        let samples = recorder.stop()
+        // Under half a second is almost always an accidental click.
+        guard samples.count >= VoiceCodec.sampleRate / 2 else { return }
+        model.sendVoice(samples, to: contact.address)
     }
 
     private func send() {
@@ -148,6 +232,8 @@ struct MessageBubble: View {
             Group {
                 if let file = message.imageFile {
                     photoBubble(file)
+                } else if message.voiceFile != nil {
+                    VoiceBubble(message: message)
                 } else {
                     Text(message.text ?? "")
                         .textSelection(.enabled)
@@ -375,6 +461,72 @@ struct PhotoViewer: View {
         panel.nameFieldStringValue = "Carrier-foto." + url.pathExtension
         if panel.runModal() == .OK, let target = panel.url {
             try? FileManager.default.copyItem(at: url, to: target)
+        }
+    }
+}
+
+/// Live input level while recording.
+struct LevelMeter: View {
+    var level: Float
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(0..<12, id: \.self) { i in
+                Capsule()
+                    .fill(Float(i) / 12 < level ? Color.accentColor : Color.secondary.opacity(0.3))
+                    .frame(width: 3, height: 6 + CGFloat(i % 4) * 3)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Play button, waveform and duration of a voice message.
+struct VoiceBubble: View {
+    @EnvironmentObject private var model: AppModel
+    @ObservedObject private var player = VoicePlayer.shared
+    var message: ChatMessage
+
+    @State private var levels: [Float] = []
+
+    private var isPlaying: Bool { player.playing == message.id }
+    private var foreground: Color { message.outgoing ? .white : .primary }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Button {
+                if let voice = model.voice(of: message) { player.toggle(message.id, voice: voice) }
+            } label: {
+                Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                    .font(.title3)
+                    .frame(width: 28, height: 28)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(foreground)
+            .accessibilityLabel(isPlaying ? "Pausar" : "Ouvir mensagem de voz")
+            HStack(alignment: .center, spacing: 2) {
+                ForEach(Array(levels.enumerated()), id: \.offset) { i, level in
+                    let played = isPlaying && Double(i) / Double(max(levels.count, 1)) < player.progress
+                    Capsule()
+                        .fill(foreground.opacity(played ? 1 : 0.45))
+                        .frame(width: 3, height: 4 + CGFloat(level) * 20)
+                }
+            }
+            .frame(height: 26)
+            .accessibilityHidden(true)
+            Text(Formats.duration(message.voiceMs ?? 0))
+                .font(.callout.monospacedDigit())
+                .foregroundStyle(foreground.opacity(0.85))
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(message.outgoing ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.quaternary), in: RoundedRectangle(cornerRadius: 18))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Mensagem de voz de \(Formats.duration(message.voiceMs ?? 0))")
+        .task(id: message.voiceFile) {
+            guard levels.isEmpty, let voice = model.voice(of: message) else { return }
+            let bars = min(40, max(12, voice.durationMs / 500))
+            levels = VoiceCodec.levels(VoiceCodec.decode(voice), bars: bars)
         }
     }
 }

@@ -37,7 +37,7 @@ struct MenuBarView: View {
                                         Spacer()
                                         Text(Formats.listTime(m.date)).font(.caption).foregroundStyle(.secondary)
                                     }
-                                    Text((m.outgoing ? "Você: " : "") + (m.text ?? "Foto")).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                                    Text((m.outgoing ? "Você: " : "") + m.summary).font(.callout).foregroundStyle(.secondary).lineLimit(1)
                                 }
                             }
                             .contentShape(Rectangle())

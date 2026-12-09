@@ -37,6 +37,13 @@ or Classic on macOS 14–15) and **Modo escuro** (*Dark mode*).
 | Conversation | Title = contact name; subtitle "Criptografado de ponta a ponta" (*End-to-end encrypted*) or "Chave não verificada" (*Key not verified*). Toolbar: verify key (shield), send photo, "Detalhes". Glass composer with a byte counter: `42/224 B` for one packet, `529 B · 3 pacotes` (*packets*) in orange when it needs more |
 | "Detalhes" inspector | **Caminho** (*Path*: hops, RSSI, SNR of the last received message), **Segurança** (*Security*: address, safety number on two lines, verification), **Rede** (*Network*: radio summary, neighbours with signal, airtime). Closed by default; the toggle is remembered |
 
+**Voice messages.** With an empty composer, a microphone button sits next to send. Recording turns
+the composer into a recording bar: discard (✕), a blinking red dot, `0:07 / 0:30`, a level meter,
+the cost (`1,1 KB · 6 pacotes`, orange above 7 packets) and send. Recording stops by itself at the
+limit (30 s, or 15 s at SF11–SF12) and recordings under half a second are dropped. A voice bubble has
+play/pause, a waveform that fills while playing, and the duration; lists show "Mensagem de voz ·
+0:07" (*Voice message*).
+
 Without a device, a glass banner "Nenhum dispositivo conectado" (*No device connected*) with a
 "Conectar…" (*Connect…*) button sits at the top of the conversation.
 

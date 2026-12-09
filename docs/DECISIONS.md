@@ -282,3 +282,26 @@ users. From now on:
   before the stable release.
 - **Rejected:** Sparkle (a second update system, an EdDSA key to manage, and its own appcast to
   host); an App Store release (sandbox restrictions on serial ports, review cycle during the beta).
+
+## D-021 · Voice messages with Codec 2
+**Date:** 2026-12-09 · **Status:** accepted · format in [PROTOCOL.md §5.5](../protocol/PROTOCOL.md#55-decrypted-content-of-a-data-message)
+
+- **Codec:** [Codec 2](https://github.com/drowe67/codec2) (LGPL-2.1), the speech codec of digital
+  voice radio. At 1200 bit/s, 10 s of voice is 1,505 bytes (7 packets); at 700 bit/s (700C),
+  1,005 bytes (5 packets). Voice sounds like a radio, not a phone call, but stays intelligible.
+- **Rejected:** Opus (its useful minimum, ~6 kbit/s, makes 10 s about 34 packets and minutes of
+  airtime) and a homemade vocoder (golden rule 3 in spirit: use a proven codec).
+- **Format:** `content_type = 0x05` with `codec`, `mode` and `frame_count`, sent as ordinary
+  fragments with ACK (§5.4, §5.6). It is small enough not to need STREAM.
+- **Limits:** mode 1200 and at most 30 s at SF7–SF10; mode 700C and at most 15 s at SF11–SF12.
+  Every app decodes both modes. The recording screen shows the length and the packet count.
+- **Library in the apps:** only the speech codec part of Codec 2 1.2.0 (no FreeDV modems), built
+  from source. In the macOS app it is the `CCodec2` C target, vendored by
+  `apps/apple/Sources/CCodec2/vendor.py`, which also writes the codebook tables that upstream
+  generates at build time. The Windows app will need the same sources compiled as a native DLL
+  (x64 and Arm64). The licence text ships in `Sources/CCodec2/COPYING`, and the app's About screen
+  credits it. Because Carrier's source is public, anyone can rebuild the app with a modified
+  Codec 2, which is what the LGPL asks of a statically linked library.
+- **Interoperability:** the `content` vectors fix the byte layout. Codec 2 uses floating point, so
+  two platforms may produce slightly different frames for the same audio; that is fine, because each
+  side only has to decode what the other sent.

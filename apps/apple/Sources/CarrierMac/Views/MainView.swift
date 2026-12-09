@@ -163,7 +163,7 @@ struct ConversationRow: View {
     private func preview(_ m: ChatMessage?) -> String {
         if let p = model.incoming[contact.address] { return "Recebendo: pedaço \(p.received) de \(p.count)…" }
         guard let m else { return contact.address.addressText }
-        let body = m.text ?? "Foto"
+        let body = m.summary
         return m.outgoing ? "Você: \(body)" : body
     }
 }

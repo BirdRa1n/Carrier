@@ -3,7 +3,7 @@
 The Carrier messaging app for macOS 14 Sonoma or later, on Apple silicon and Intel Macs.
 
 > **Status (beta):** connects to the device over USB serial or Bluetooth LE and exchanges
-> end-to-end encrypted text and photos (JPEG, and HD AVIF over STREAM) with the Windows app. It
+> end-to-end encrypted text, photos (JPEG, and HD AVIF over STREAM) and voice messages (Codec 2) with the Windows app. It
 > passes every vector in `protocol/test-vectors/` and updates itself from GitHub Releases. Not yet:
 > groups, Developer ID signing and notarization.
 >
@@ -36,9 +36,12 @@ apps/apple/
 │   │   ├── Crypto/         identity, base32, safety number, conversation key, packet cipher
 │   │   ├── Messaging/      content, ACK, Cauchy Reed-Solomon, Messenger (fragments, ACKs, STREAM)
 │   │   └── Link/           ByteLink, HostLinkClient
+│   ├── CCodec2/            Codec 2 1.2.0 speech codec (LGPL-2.1), vendored by vendor.py
+│   ├── CarrierVoice/       Codec 2 encode/decode of voice content, WAV, waveform levels
 │   ├── CarrierTransport/   SerialPortLink + SerialPortCatalog (macOS), BleCentral + BleLink
 │   └── CarrierMac/         the app: Services (AppModel, storage, image codec) and Views
 ├── Tests/CarrierCoreTests/ vectors + simulated radio (loss, retransmission, STREAM)
+├── Tests/CarrierVoiceTests/ Codec 2 frame sizes, round trip, limits
 └── build/                  Info.plist, AppIcon.icns (make-icon.swift), make-app.sh, pack.sh
 ```
 
@@ -80,3 +83,14 @@ Developer ID Application certificate and notarization: pass `--signAppIdentity` 
 `--notaryProfile` to `vpk pack` in `pack.sh`.
 
 To redraw the icon, edit and run `swift build/make-icon.swift`.
+
+## Voice messages
+
+`CarrierVoice` turns 8 kHz mono audio into Codec 2 frames and back (PROTOCOL.md §5.5, D-021);
+`Services/VoiceAudio.swift` records with AVAudioEngine and plays with AVAudioPlayer. The microphone
+needs `NSMicrophoneUsageDescription` in `Info.plist` and, because of the hardened runtime, the
+`com.apple.security.device.audio-input` entitlement in `build/Carrier.entitlements` (used by both
+`make-app.sh` and `pack.sh`).
+
+To update Codec 2, extract the new upstream source and run
+`python3 Sources/CCodec2/vendor.py <codec2 source folder>`, then `swift test`.

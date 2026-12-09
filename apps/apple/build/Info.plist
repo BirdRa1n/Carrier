@@ -30,6 +30,8 @@
 	<string>14.0</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>O Carrier usa o Bluetooth para falar com o seu dispositivo LoRa sem cabo.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>O Carrier usa o microfone para gravar mensagens de voz.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
