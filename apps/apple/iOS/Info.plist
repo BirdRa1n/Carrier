@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>pt-BR</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>bluetooth-central</string>
+	</array>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>O Carrier usa o Bluetooth para falar com o seu dispositivo LoRa sem cabo.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>O Carrier usa o microfone para gravar mensagens de voz.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>O Carrier usa a câmera para ler o QR code de um contato.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+</dict>
+</plist>
