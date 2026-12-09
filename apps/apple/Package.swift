@@ -8,6 +8,7 @@ let package = Package(
     products: [
         .library(name: "CarrierCore", targets: ["CarrierCore"]),
         .library(name: "CarrierVoice", targets: ["CarrierVoice"]),
+        .library(name: "CarrierTransport", targets: ["CarrierTransport"]),
         .executable(name: "Carrier", targets: ["CarrierMac"]),
     ],
     targets: [
@@ -24,13 +25,16 @@ let package = Package(
         ),
         // Voice messages: Codec 2 encode/decode of PROTOCOL.md §5.5 voice content. No platform I/O.
         .target(name: "CarrierVoice", dependencies: ["CarrierCore", "CCodec2"]),
-        // USB serial (macOS) and BLE links to the LoRa device.
+        // USB serial (macOS only) and BLE (macOS and iOS) links to the LoRa device.
         .target(name: "CarrierTransport", dependencies: ["CarrierCore"]),
-        // The macOS app (SwiftUI).
+        // The macOS app (SwiftUI). Sources/CarrierShared (AppModel, storage, image and voice
+        // services) is compiled into this target and into the iOS app (iOS/Carrier.xcodeproj).
         .executableTarget(
             name: "CarrierMac",
             dependencies: ["CarrierCore", "CarrierTransport", "CarrierVoice"],
-            path: "Sources/CarrierMac"
+            path: "Sources",
+            exclude: ["CarrierCore", "CCodec2", "CarrierVoice", "CarrierTransport"],
+            sources: ["CarrierMac", "CarrierShared"]
         ),
         .testTarget(name: "CarrierCoreTests", dependencies: ["CarrierCore"]),
         .testTarget(name: "CarrierVoiceTests", dependencies: ["CarrierVoice"]),

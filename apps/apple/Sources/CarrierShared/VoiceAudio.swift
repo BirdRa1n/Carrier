@@ -20,12 +20,26 @@ final class VoiceRecorder: ObservableObject {
     /// Asks for microphone access the first time. Returns an error message in Portuguese, or nil.
     func start(maxSeconds: Int, onLimit: @escaping () -> Void) async -> String? {
         guard !isRecording else { return nil }
+        #if os(iOS)
+        switch AVAudioApplication.shared.recordPermission {
+        case .granted: break
+        case .undetermined:
+            guard await AVAudioApplication.requestRecordPermission() else { return Self.deniedMessage }
+        default: return Self.deniedMessage
+        }
+        do {
+            try AudioSession.activate(recording: true)
+        } catch {
+            return "Não foi possível usar o microfone: \(error.localizedDescription)"
+        }
+        #else
         switch AVCaptureDevice.authorizationStatus(for: .audio) {
         case .authorized: break
         case .notDetermined:
             guard await AVCaptureDevice.requestAccess(for: .audio) else { return Self.deniedMessage }
         default: return Self.deniedMessage
         }
+        #endif
 
         let input = engine.inputNode
         let source = input.outputFormat(forBus: 0)
@@ -80,6 +94,9 @@ final class VoiceRecorder: ObservableObject {
         timer = nil
         isRecording = false
         level = 0
+        #if os(iOS)
+        AudioSession.deactivate()
+        #endif
         let result = Array(samples.prefix(maxSeconds * VoiceCodec.sampleRate))
         samples = []
         return result
@@ -100,7 +117,11 @@ final class VoiceRecorder: ObservableObject {
         if elapsed >= Double(maxSeconds) { onLimit?() }
     }
 
+    #if os(iOS)
+    private static let deniedMessage = "O Carrier não tem acesso ao microfone. Libere em Ajustes → Carrier → Microfone."
+    #else
     private static let deniedMessage = "O Carrier não tem acesso ao microfone. Libere em Ajustes do Sistema → Privacidade e Segurança → Microfone."
+    #endif
 }
 
 /// Plays voice messages; one at a time.
@@ -120,6 +141,9 @@ final class VoicePlayer: NSObject, ObservableObject, AVAudioPlayerDelegate {
             return
         }
         stop()
+        #if os(iOS)
+        try? AudioSession.activate(recording: false)
+        #endif
         guard let player = try? AVAudioPlayer(data: VoiceCodec.wav(VoiceCodec.decode(voice))) else { return }
         player.delegate = self
         player.play()
@@ -146,3 +170,23 @@ final class VoicePlayer: NSObject, ObservableObject, AVAudioPlayerDelegate {
         Task { @MainActor in self.stop() }
     }
 }
+
+#if os(iOS)
+/// The iPhone audio session: voice messages play on the loudspeaker even in silent mode, like
+/// other messaging apps, and recording uses the built-in microphone.
+enum AudioSession {
+    static func activate(recording: Bool) throws {
+        let session = AVAudioSession.sharedInstance()
+        if recording {
+            try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
+        } else {
+            try session.setCategory(.playback, mode: .spokenAudio)
+        }
+        try session.setActive(true)
+    }
+
+    static func deactivate() {
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+}
+#endif

@@ -76,6 +76,13 @@ public final class BleCentral: NSObject, CBCentralManagerDelegate, @unchecked Se
 
     /// Connects, discovers the service and subscribes to TX.
     public func connect(_ id: UUID, timeout: TimeInterval = 12) async throws -> BleLink {
+        // Right after launch the manager is still `.unknown`; give it a few seconds to settle, so
+        // reconnecting to the last device at startup does not fail.
+        for _ in 0..<40 {
+            let state = try await onQueue { [self] in central.state }
+            if state != .unknown && state != .resetting { break }
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
         let peripheral: CBPeripheral = try await onQueue { [self] in
             guard central.state == .poweredOn else { throw BleError.unavailable(Self.describe(central.state) ?? "Bluetooth indisponível.") }
             if let p = discovered[id] ?? central.retrievePeripherals(withIdentifiers: [id]).first { return p }
@@ -121,8 +128,13 @@ public final class BleCentral: NSObject, CBCentralManagerDelegate, @unchecked Se
         switch state {
         case .poweredOn: nil
         case .poweredOff: "O Bluetooth está desligado."
+        #if os(iOS)
+        case .unauthorized: "O Carrier não tem permissão para usar o Bluetooth. Libere em Ajustes › Carrier › Bluetooth."
+        case .unsupported: "Este aparelho não tem Bluetooth LE."
+        #else
         case .unauthorized: "O Carrier não tem permissão para usar o Bluetooth. Libere em Ajustes do Sistema › Privacidade e Segurança › Bluetooth."
         case .unsupported: "Este Mac não tem Bluetooth LE."
+        #endif
         default: "O Bluetooth está iniciando…"
         }
     }

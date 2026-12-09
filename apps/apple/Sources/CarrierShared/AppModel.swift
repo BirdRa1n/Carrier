@@ -1,4 +1,8 @@
+#if canImport(AppKit)
 import AppKit
+#else
+import UIKit
+#endif
 import CarrierCore
 import CarrierVoice
 import CarrierTransport
@@ -27,7 +31,8 @@ final class KeyRing: @unchecked Sendable {
     func key(for address: UInt32) -> ConversationKey? { lock.withLock { keys[address] } }
 }
 
-/// The app's state: identity, contacts, history and the connected device.
+/// The app's state: identity, contacts, history and the connected device. Shared by the macOS and
+/// iOS apps; the few platform differences (USB serial, app activation) are behind `#if os(macOS)`.
 @MainActor
 final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelegate {
     static let shared = AppModel()
@@ -38,7 +43,9 @@ final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelega
     @Published private(set) var messages: [UInt32: [ChatMessage]] = [:]
     @Published var selected: UInt32?
     @Published private(set) var incoming: [UInt32: IncomingProgress] = [:]
-    @Published var unread: Set<UInt32> = []
+    @Published var unread: Set<UInt32> = [] {
+        didSet { updateBadge() }
+    }
 
     // Device
     @Published private(set) var deviceState: DeviceState = .disconnected
@@ -49,7 +56,9 @@ final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelega
     @Published private(set) var stats: DeviceStats?
     @Published private(set) var neighbors: [Neighbor] = []
     @Published var relayEnabled = true
+    #if os(macOS)
     @Published private(set) var serialPorts: [SerialPortInfo] = []
+    #endif
     @Published private(set) var bleDevices: [BleDeviceInfo] = []
     @Published private(set) var bleAvailability: String?
     @Published var lastError: String?
@@ -89,11 +98,13 @@ final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelega
                 return m
             }
         }
-        selected = contacts.first?.address
+        selected = Self.defaultSelection(contacts)
         rebuildMessenger()
         ble.onDiscover = { [weak self] device in Task { @MainActor in self?.discovered(device) } }
         ble.onAvailability = { [weak self] why in Task { @MainActor in self?.bleAvailability = why } }
+        #if os(macOS)
         refreshSerialPorts()
+        #endif
         setUpNotifications()
         reconnectLast()
     }
@@ -144,13 +155,32 @@ final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelega
     func removeContact(_ address: UInt32) {
         contacts.removeAll { $0.address == address }
         messages[address] = nil
-        if selected == address { selected = contacts.first?.address }
+        if selected == address { selected = Self.defaultSelection(contacts) }
         saveContacts()
         saveHistory()
         rebuildKeys()
     }
 
     func contact(_ address: UInt32) -> Contact? { contacts.first { $0.address == address } }
+
+    /// The Mac shows a conversation as soon as the window opens; on iPhone `selected` is the
+    /// conversation on screen, so nothing is open at launch.
+    private static func defaultSelection(_ contacts: [Contact]) -> UInt32? {
+        #if os(macOS)
+        contacts.first?.address
+        #else
+        nil
+        #endif
+    }
+
+    /// Whether the user is looking at the app, so a message in the open conversation is not unread.
+    static var appIsActive: Bool {
+        #if os(macOS)
+        NSApp.isActive
+        #else
+        UIApplication.shared.applicationState == .active
+        #endif
+    }
 
     func safetyNumber(_ contact: Contact) -> [String] {
         guard let identity else { return [] }
@@ -293,7 +323,7 @@ final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelega
             return
         }
         append(chat)
-        if selected != msg.from || !NSApp.isActive {
+        if selected != msg.from || !Self.appIsActive {
             unread.insert(msg.from)
             notify(chat)
         }
@@ -372,7 +402,9 @@ final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelega
 
     var isConnected: Bool { deviceState == .connected }
 
+    #if os(macOS)
     func refreshSerialPorts() { serialPorts = SerialPortCatalog.ports() }
+    #endif
 
     func startBleScan() {
         bleDevices = []
@@ -385,11 +417,13 @@ final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelega
         if let i = bleDevices.firstIndex(where: { $0.id == device.id }) { bleDevices[i] = device } else { bleDevices.append(device) }
     }
 
+    #if os(macOS)
     func connectSerial(_ port: SerialPortInfo) {
         connect(kind: .usb, target: port.path, label: port.displayName) {
             try SerialPortLink(path: port.path, displayName: port.product ?? port.path)
         }
     }
+    #endif
 
     func connectBle(_ id: UUID, name: String) {
         let ble = ble
@@ -465,8 +499,10 @@ final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelega
               let target = defaults.string(forKey: Self.lastTargetKey) else { return }
         switch kind {
         case .usb:
+            #if os(macOS)
             refreshSerialPorts()
             if let port = serialPorts.first(where: { $0.path == target }) { connectSerial(port) } else { scheduleReconnect() }
+            #endif
         case .bluetooth:
             if let id = UUID(uuidString: target) { connectBle(id, name: "Carrier BLE") }
         }
@@ -516,6 +552,14 @@ final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelega
         center.requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
     }
 
+    /// The app icon badge on iPhone counts conversations with unread messages.
+    private func updateBadge() {
+        #if os(iOS)
+        guard notificationsAvailable, !isDemo else { return }
+        UNUserNotificationCenter.current().setBadgeCount(unread.count)
+        #endif
+    }
+
     private func notify(_ message: ChatMessage) {
         guard notificationsAvailable, let contact = contact(message.contact) else { return }
         let content = UNMutableNotificationContent()
@@ -537,7 +581,9 @@ final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelega
                 sendText(reply, to: address)
             } else {
                 selected = address
+                #if os(macOS)
                 NSApp.activate(ignoringOtherApps: true)
+                #endif
             }
         }
     }

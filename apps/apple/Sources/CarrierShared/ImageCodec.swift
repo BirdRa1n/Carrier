@@ -52,6 +52,16 @@ enum ImageCodec {
 
     static func load(_ url: URL) -> CGImage? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        return thumbnail(source)
+    }
+
+    /// A photo picked from the library (iOS), as raw file bytes.
+    static func load(data: Data) -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return thumbnail(source)
+    }
+
+    private static func thumbnail(_ source: CGImageSource) -> CGImage? {
         // Applies the EXIF orientation, then the pixels are all we keep.
         let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
                                         kCGImageSourceThumbnailMaxPixelSize: 4096]
