@@ -51,45 +51,25 @@ enum IdentityKeychain {
     }
 }
 
-/// The `msg_id` counter (PROTOCOL.md §5.4). Like Windows, it reserves blocks of 64: the end of
-/// the block is written to disk before its first value is used, so after a crash the app resumes
-/// past anything it may have sent.
+/// The `msg_id` counter (PROTOCOL.md §5.4), persisted as the next id to use. The range and block
+/// reservation rules live in `MessageIdAllocator` (CarrierCore), shared with the tests.
 final class MessageIdStore: MessageIdSource, @unchecked Sendable {
-    private static let block: UInt32 = 64
-    private let lock = NSLock()
-    private let url = AppPaths.file("msgid")
-    private var next: UInt32
-    private var reservedUntil: UInt32
+    private let allocator: MessageIdAllocator
 
     init() {
-        let stored = (try? String(contentsOf: url, encoding: .utf8)).flatMap { UInt32($0.trimmingCharacters(in: .whitespacesAndNewlines)) } ?? 1
-        next = max(stored, 1)
-        reservedUntil = next
-    }
-
-    func allocate() -> UInt32 {
-        lock.withLock {
-            if next >= reservedUntil {
-                reservedUntil = next &+ Self.block
-                // Persist before handing out the value. A failed write is fatal: reusing a nonce breaks the cipher.
-                do {
-                    try String(reservedUntil).write(to: url, atomically: true, encoding: .utf8)
-                } catch {
-                    fatalError("Could not persist the msg_id counter: \(error)")
-                }
-            }
-            defer { next &+= 1 }
-            return next
+        let url = AppPaths.file("msgid")
+        let stored = (try? String(contentsOf: url, encoding: .utf8)).flatMap { UInt32($0.trimmingCharacters(in: .whitespacesAndNewlines)) } ?? 0
+        allocator = MessageIdAllocator(stored: stored) { next in
+            try String(next).write(to: url, atomically: true, encoding: .utf8)
         }
     }
 
-    /// After restoring a backup the counter jumps ahead (docs/SECURITY.md).
-    func jumpAhead() {
-        lock.withLock {
-            next &+= 1 << 30
-            reservedUntil = next
-        }
-    }
+    func allocate() -> UInt32 { allocator.allocate() }
+
+    /// After restoring a backup the counter jumps ahead inside this device's range (docs/SECURITY.md).
+    /// Returns `false` if the range has no room left.
+    @discardableResult
+    func jumpAhead() throws -> Bool { try allocator.jumpForRestore() }
 }
 
 /// A saved contact.

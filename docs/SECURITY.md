@@ -60,8 +60,13 @@ that never repeats**. Reusing a nonce with the same key breaks ChaCha20-Poly1305
 - the counter is written **before** sending (Windows reserves blocks of 64 and writes the end of
   the block before using the first value; after a close or crash it resumes at the end of the
   block);
-- when restoring a backup, the counter jumps ahead, for example by +2³⁰;
-- with the same identity on two devices, each device uses a separate counter range (to be defined).
+- each device owns a `msg_id` range: the top 3 bits are its device index and the low 29 bits its
+  counter (PROTOCOL.md §5.4). The counter never leaves the range; when it runs out, the app stops
+  sending instead of reusing an id;
+- when restoring a backup, the counter jumps ahead by 2²⁴ inside the same range;
+- a second device of the same identity gets its own device index when it is linked
+  ([MULTI-DEVICE.md](MULTI-DEVICE.md), D-027). Linking is not implemented yet, so **do not copy an
+  identity to a second device by hand**: it would use the same range and reuse nonces.
 
 ## Known limitations of v0
 

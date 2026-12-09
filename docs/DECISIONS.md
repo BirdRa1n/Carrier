@@ -425,3 +425,19 @@ users. From now on:
   identity. The backup restore jump changes from 2³⁰ to 2²⁴ within the device's range.
 - **Next.** Formats move into PROTOCOL.md with test vectors as each part is implemented, in the
   order listed in MULTI-DEVICE.md, starting with the `msg_id` ranges.
+
+## D-028 · `msg_id` ranges per device
+**Date:** 2026-12-09 · **Status:** accepted · first step of D-027 · rule in [PROTOCOL.md §5.4](../protocol/PROTOCOL.md#54-cipher)
+
+- **Rule.** `msg_id = device_index << 29 | counter`, with `device_index` 0–7. Counters run from 1
+  to 2²⁹ − 2; 2²⁹ − 1 marks the range as exhausted. Restoring a backup jumps 2²⁴ inside the range
+  (it was 2³⁰, which would land in another device's range). Vector `msg-id`.
+- **No migration step.** The stored counter is already a full `msg_id`, so an existing identity
+  simply becomes the device its top 3 bits name: device 0 in practice, since no app ever applied
+  the old 2³⁰ jump. A new identity starts at device 0.
+- **Apps.** The allocation rules (block reservation of 64, never crossing the range, restore jump)
+  moved into `MessageIdAllocator` in `Carrier.Core` and in `CarrierCore`, so both are checked
+  against the vector; the app stores only read and write the file. The Windows store keeps
+  throwing when the range is exhausted; the macOS one stops with a fatal error, as it already did
+  when the counter could not be persisted.
+- **Contacts need no change:** receivers use `msg_id` only in the nonce and in deduplication.

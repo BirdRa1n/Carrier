@@ -1,0 +1,183 @@
+{
+  "spec": "PROTOCOL.md \u00a75.4",
+  "protocol_version": 0,
+  "generator": "tools/generate_msgid_vectors.py (standard library)",
+  "constants": {
+    "counter_bits": 29,
+    "counter_limit": 536870911,
+    "restore_jump": 16777216,
+    "max_devices": 8
+  },
+  "cases": [
+    {
+      "name": "first id of device 0",
+      "kind": "compose",
+      "input": {
+        "device_index": 0,
+        "counter": 1
+      },
+      "expected": {
+        "msg_id": 1
+      }
+    },
+    {
+      "name": "first id of device 3",
+      "kind": "compose",
+      "input": {
+        "device_index": 3,
+        "counter": 1
+      },
+      "expected": {
+        "msg_id": 1610612737
+      }
+    },
+    {
+      "name": "last usable id of device 0",
+      "kind": "compose",
+      "input": {
+        "device_index": 0,
+        "counter": 536870910
+      },
+      "expected": {
+        "msg_id": 536870910
+      }
+    },
+    {
+      "name": "last usable id of device 7",
+      "kind": "compose",
+      "input": {
+        "device_index": 7,
+        "counter": 536870910
+      },
+      "expected": {
+        "msg_id": 4294967294
+      }
+    },
+    {
+      "name": "new identity",
+      "kind": "allocate",
+      "input": {
+        "stored": 0,
+        "count": 3
+      },
+      "expected": {
+        "ids": [
+          1,
+          2,
+          3
+        ],
+        "exhausted": false,
+        "device_index": 0
+      }
+    },
+    {
+      "name": "resume after a stored reservation",
+      "kind": "allocate",
+      "input": {
+        "stored": 1234,
+        "count": 2
+      },
+      "expected": {
+        "ids": [
+          1234,
+          1235
+        ],
+        "exhausted": false,
+        "device_index": 0
+      }
+    },
+    {
+      "name": "start of a linked device's range",
+      "kind": "allocate",
+      "input": {
+        "stored": 2684354560,
+        "count": 2
+      },
+      "expected": {
+        "ids": [
+          2684354561,
+          2684354562
+        ],
+        "exhausted": false,
+        "device_index": 5
+      }
+    },
+    {
+      "name": "legacy counter after the old 2^30 restore jump is device 2",
+      "kind": "allocate",
+      "input": {
+        "stored": 1073742115,
+        "count": 2
+      },
+      "expected": {
+        "ids": [
+          1073742115,
+          1073742116
+        ],
+        "exhausted": false,
+        "device_index": 2
+      }
+    },
+    {
+      "name": "range ends without crossing into the next device",
+      "kind": "allocate",
+      "input": {
+        "stored": 536870909,
+        "count": 3
+      },
+      "expected": {
+        "ids": [
+          536870909,
+          536870910
+        ],
+        "exhausted": true,
+        "device_index": 0
+      }
+    },
+    {
+      "name": "exhausted mark allocates nothing",
+      "kind": "allocate",
+      "input": {
+        "stored": 3758096383,
+        "count": 1
+      },
+      "expected": {
+        "ids": [],
+        "exhausted": true,
+        "device_index": 6
+      }
+    },
+    {
+      "name": "restore jumps 2^24 inside the range",
+      "kind": "restore",
+      "input": {
+        "next": 536870928
+      },
+      "expected": {
+        "exhausted": false,
+        "next": 553648144
+      }
+    },
+    {
+      "name": "restore near the end of the range is exhausted",
+      "kind": "restore",
+      "input": {
+        "next": 1056964607
+      },
+      "expected": {
+        "exhausted": true
+      }
+    },
+    {
+      "name": "restore just before the limit still fits",
+      "kind": "restore",
+      "input": {
+        "next": 2667577342
+      },
+      "expected": {
+        "exhausted": false,
+        "next": 2684354558
+      }
+    }
+  ]
+}

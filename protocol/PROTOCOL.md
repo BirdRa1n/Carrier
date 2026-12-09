@@ -128,7 +128,7 @@ All nodes in a mesh must use the same `RadioConfig`.
 | 2 | 1 | `ttl_hops`: high nibble = remaining TTL; low nibble = hops taken so far |
 | 3 | 4 | `src`: source address (user) |
 | 7 | 4 | `dst`: destination address (user or group); `0xFFFFFFFF` = broadcast |
-| 11 | 4 | `msg_id`: the sender's increasing counter (§5.4) |
+| 11 | 4 | `msg_id`: the sender's counter, inside the sending device's range (§5.4) |
 
 If `FRAG` is set, the header is immediately followed by `frag_idx u8` (starting at 0) and
 `frag_count u8` (1–255). The body comes next.
@@ -205,6 +205,19 @@ The **safety number** is computed as follows:
 - **Nonce (12 bytes):** `src u32 || msg_id u32 || frag_idx u8 || type u8 || 0x00 0x00`.
   The app keeps `msg_id` as a **per-identity counter, persisted to disk**, that never repeats.
   All fragments of a message share the same `msg_id`.
+- **`msg_id` ranges.** One identity may run on up to 8 devices (D-027), so each device owns a
+  range, with its `device_index` (0–7) in the top 3 bits: `msg_id = device_index << 29 | counter`.
+  - The counter starts at 1. Counter 0 is never used, and counter 2²⁹ − 1 marks the range as
+    exhausted, so a device uses counters 1 to 2²⁹ − 2 (about 536 million values) and never hands
+    out a `msg_id` outside its range. An exhausted range needs a free `device_index` or a new
+    identity.
+  - A new identity is device 0. An identity created before this rule keeps its stored counter, and
+    its `device_index` is that counter's top 3 bits.
+  - **Restoring a backup** moves the counter forward by **2²⁴** inside the same range, because the
+    device may have sent ids after the backup was made. If that passes the end of the range, the
+    restore needs a free `device_index` or a new identity.
+  - Receivers must not assume that the `msg_id` values of one `src` increase: devices that share an
+    identity send from different ranges.
 - **AAD:** the header (§4.1), plus `frag_idx` and `frag_count` when present, **with the
   `ttl_hops` byte set to zero**, since relays change it.
 - Body on air = `ciphertext || tag`.
@@ -404,3 +417,4 @@ no reply. A preview that is already displayed remains valid even if the HD layer
 | v0-draft | 2026-12-08 | Document translated to English. No change to the protocol |
 | v0-draft | 2026-12-09 | §5.5: voice content (`content_type = 0x05`), Codec 2 in modes 1200 and 700C, 30 s limit. Vector `content` |
 | v0-draft | 2026-12-09 | §5.7: STREAM bursts of at most 16 packets with a listen window between them, and nodes hold their transmissions until a burst they hear ends, so messages and ACKs get through while a photo is sent. No change to the packet format |
+| v0-draft | 2026-12-09 | §5.4: `msg_id` ranges per device (top 3 bits = `device_index`), counter limits and a backup restore jump of 2²⁴ inside the range (D-027). §4.1: `msg_id` is no longer described as increasing per `src`. Vector `msg-id` |
