@@ -25,6 +25,9 @@ public sealed record AppSettings
 
     /// <summary>Serial port of the last successful connection, reconnected at startup.</summary>
     public string? LastPort { get; init; }
+
+    /// <summary>Download new versions in the background and install them on the next start.</summary>
+    public bool AutoUpdate { get; init; } = true;
 }
 
 [JsonSourceGenerationOptions(WriteIndented = true, UseStringEnumConverter = true)]

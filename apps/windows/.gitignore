@@ -58,3 +58,6 @@ coverage*.json
 coverage*.xml
 *.coverage
 *.coveragexml
+
+# Release builds (build/pack.ps1)
+artifacts/

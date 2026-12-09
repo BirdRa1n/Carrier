@@ -112,6 +112,9 @@ Wiring guides: [ESP32](hardware/ESP32-WIRING.md) · [WeMos D1 (ESP8266)](hardwar
 | **App installers** (Windows) | [GitHub Releases](https://github.com/BirdRa1n/Carrier/releases) |
 | **Device firmware** (ESP32, ESP8266) | The Carrier project website <!-- TODO: add the project website URL once it exists. --> *(link coming soon)*; until then, [build and flash it from source](firmware/README.md) |
 
+The Windows app **updates itself**: once installed, it downloads new versions in the background and
+installs them when you restart it (see [docs/UPDATES.md](docs/UPDATES.md)).
+
 Pre-release builds are marked as such on the Releases page. Always use matching app and firmware
 versions while the protocol is still a draft.
 
@@ -156,6 +159,7 @@ setup, flashing, troubleshooting and a serial test tool that exercises two board
 | [protocol/test-vectors/](protocol/test-vectors/README.md) | Cross-platform test vectors every implementation must pass |
 | [docs/SECURITY.md](docs/SECURITY.md) | Security model, what is and is not protected, known limitations |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Architecture decision log, with the reasons behind each choice |
+| [docs/UPDATES.md](docs/UPDATES.md) | Releases, the app's automatic updates and how to publish a version |
 | [docs/design/THEMES.md](docs/design/THEMES.md) | Windows app themes, design tokens and screen states |
 | [apps/windows/README.md](apps/windows/README.md) | Windows app: stack, layout, building, data and profiles |
 | [firmware/README.md](firmware/README.md) | Firmware: boards, tools, flashing, how a node works, tests |

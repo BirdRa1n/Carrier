@@ -111,7 +111,44 @@
                 <toolkit:SettingsCard.HeaderIcon>
                     <FontIcon Glyph="&#xE946;" />
                 </toolkit:SettingsCard.HeaderIcon>
+                <HyperlinkButton Content="Novidades" NavigateUri="{x:Bind Updates.ReleaseNotesUrl, Mode=OneWay}" />
             </toolkit:SettingsCard>
+
+            <toolkit:SettingsExpander Description="{x:Bind Updates.StatusText, Mode=OneWay}" Header="Atualizações" IsExpanded="True">
+                <toolkit:SettingsExpander.HeaderIcon>
+                    <FontIcon Glyph="&#xE895;" />
+                </toolkit:SettingsExpander.HeaderIcon>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <ProgressRing
+                        Width="20"
+                        Height="20"
+                        IsActive="{x:Bind Updates.IsBusy, Mode=OneWay}"
+                        Visibility="{x:Bind views:BindHelpers.VisibleWhen(Updates.IsBusy), Mode=OneWay}" />
+                    <Button
+                        Click="OnCheckUpdatesClick"
+                        Content="Procurar atualizações"
+                        IsEnabled="{x:Bind Updates.CanCheck, Mode=OneWay}"
+                        Visibility="{x:Bind views:BindHelpers.CollapsedWhen(Updates.CanRestart), Mode=OneWay}" />
+                    <Button
+                        Click="OnRestartToUpdateClick"
+                        Content="Reiniciar e atualizar"
+                        Style="{StaticResource AccentButtonStyle}"
+                        Visibility="{x:Bind views:BindHelpers.VisibleWhen(Updates.CanRestart), Mode=OneWay}" />
+                </StackPanel>
+                <toolkit:SettingsExpander.Items>
+                    <toolkit:SettingsCard Description="Baixa as novas versões em segundo plano, quando houver internet, e instala ao reiniciar." Header="Atualizar automaticamente">
+                        <ToggleSwitch
+                            AutomationProperties.Name="Atualizar automaticamente"
+                            IsEnabled="{x:Bind Updates.IsInstalled}"
+                            IsOn="{x:Bind Updates.AutoUpdate, Mode=TwoWay}"
+                            OffContent="Desligado"
+                            OnContent="Ligado" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard Description="O Carrier está em beta: as atualizações vêm das versões beta publicadas no GitHub. O firmware dos dispositivos é baixado no site." Header="Canal">
+                        <TextBlock VerticalAlignment="Center" Text="Beta" />
+                    </toolkit:SettingsCard>
+                </toolkit:SettingsExpander.Items>
+            </toolkit:SettingsExpander>
         </StackPanel>
     </ScrollViewer>
 </Page>

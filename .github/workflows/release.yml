@@ -1,0 +1,95 @@
+# Builds the app installers and publishes them to a GitHub release (docs/UPDATES.md).
+#
+# Push a tag such as v0.2.0-beta.1 to run it. A tag with a suffix (-beta.N, -rc.N) becomes a
+# pre-release, which is what the beta apps follow. Every platform adds its assets to the same
+# release: Windows here; macOS and Android join this workflow when those apps exist. Device firmware
+# is published on the project website, not here.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  VPK_VERSION: 1.2.161
+  REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+
+jobs:
+  release:
+    name: Create the release
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - id: version
+        name: Read the version from the tag
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "Tag $GITHUB_REF_NAME is not vMAJOR.MINOR.PATCH[-suffix]" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          [[ "$version" == *-* ]] && echo "prerelease=true" >> "$GITHUB_OUTPUT" || echo "prerelease=false" >> "$GITHUB_OUTPUT"
+
+      - name: Create the release if it does not exist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "Release $GITHUB_REF_NAME already exists; assets will be merged into it."
+          else
+            flags=(--repo "$GITHUB_REPOSITORY" --title "Carrier ${{ steps.version.outputs.version }}" --generate-notes --verify-tag)
+            [[ "${{ steps.version.outputs.prerelease }}" == "true" ]] && flags+=(--prerelease)
+            gh release create "$GITHUB_REF_NAME" "${flags[@]}"
+          fi
+
+  windows:
+    name: Windows (${{ matrix.arch }})
+    needs: release
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, arm64]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install Velopack CLI
+        run: dotnet tool install -g vpk --version $env:VPK_VERSION
+
+      - name: Run the tests
+        if: matrix.arch == 'x64'
+        run: dotnet test apps/windows/tests/Carrier.Core.Tests -c Release
+
+      - name: Download the previous release (for delta updates)
+        continue-on-error: true
+        run: >
+          vpk download github --repoUrl $env:REPO_URL --channel win-${{ matrix.arch }}
+          --outputDir apps/windows/artifacts/releases --token ${{ github.token }}
+          ${{ needs.release.outputs.prerelease == 'true' && '--pre' || '' }}
+
+      - name: Build and pack
+        shell: pwsh
+        run: >
+          ./apps/windows/build/pack.ps1 -Version ${{ needs.release.outputs.version }}
+          -Arch ${{ matrix.arch }} -Output apps/windows/artifacts/releases
+
+      - name: Upload to the release
+        run: >
+          vpk upload github --repoUrl $env:REPO_URL --channel win-${{ matrix.arch }}
+          --outputDir apps/windows/artifacts/releases --token ${{ github.token }}
+          --tag ${{ github.ref_name }} --releaseName "Carrier ${{ needs.release.outputs.version }}"
+          --merge --publish ${{ needs.release.outputs.prerelease == 'true' && '--pre' || '' }}

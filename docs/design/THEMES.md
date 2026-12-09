@@ -143,7 +143,12 @@ accent colour.
 | **Aparência** (*Appearance*) | Visual theme (cards with a thumbnail: Fluent · Rádio · Mesh), Mode (Sistema/Claro/Escuro), Use the Windows accent colour (Fluent only), Show radio metrics on messages |
 | **Dispositivo** (*Device*) | Connection (COM port or BLE), radio parameters (frequency, SF, BW, power, with the warning "todos os nós precisam usar a mesma configuração" — *all nodes must use the same configuration*), relay on/off, airtime limit |
 | **Conta e segurança** (*Account and security*) | My ID and QR code, export an identity backup, delete the identity |
-| **Sobre** (*About*) | App, firmware and protocol versions |
+| **Sobre** (*About*) | App, firmware and protocol versions, with a **Novidades** (*What's new*) link; **Atualizações** (*Updates*): status line, *Procurar atualizações* or *Reiniciar e atualizar*, the *Atualizar automaticamente* switch and the channel (Beta) |
+
+When an update has been downloaded, an `InfoBar` (Informational) opens under the title bar:
+**Atualização pronta** (*Update ready*), "A versão 0.2.0-beta.2 do Carrier foi baixada…", with an
+accent **Reiniciar e atualizar** button and a close button. It uses the standard WinUI InfoBar
+colours, so it follows light, dark and high contrast.
 
 ## Contacts screen (summary)
 

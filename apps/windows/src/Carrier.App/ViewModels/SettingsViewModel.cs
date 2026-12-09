@@ -46,8 +46,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(ToggleConnectionCommand))]
     public partial SerialPortInfo? SelectedPort { get; set; }
 
-    public string VersionText { get; } =
-        $"Versão {Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.0.0"} · protocolo v0";
+    public string VersionText { get; } = $"Versão {App.Updates.CurrentVersion} (beta) · protocolo v0";
 
     partial void OnModeIndexChanged(int value)
     {

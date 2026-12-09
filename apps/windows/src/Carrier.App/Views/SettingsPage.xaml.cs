@@ -17,6 +17,12 @@ public sealed partial class SettingsPage : Page
 
     public MessagingService Messaging { get; } = App.Messaging;
 
+    public UpdateService Updates { get; } = App.Updates;
+
+    private async void OnCheckUpdatesClick(object sender, RoutedEventArgs e) => await Updates.CheckAsync();
+
+    private void OnRestartToUpdateClick(object sender, RoutedEventArgs e) => Updates.RestartToUpdate();
+
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         ViewModel.Detach();

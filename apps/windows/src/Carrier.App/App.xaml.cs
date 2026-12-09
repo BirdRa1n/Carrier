@@ -23,6 +23,8 @@ public partial class App : Application
 
     public static ConversationsViewModel Conversations { get; } = new(Device, Messaging);
 
+    public static UpdateService Updates { get; } = new(Settings);
+
     public static MainWindow? MainWindow { get; private set; }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
@@ -30,6 +32,7 @@ public partial class App : Application
         DispatcherQueue dispatcher = DispatcherQueue.GetForCurrentThread();
         Device.Attach(dispatcher);
         Messaging.Attach(dispatcher);
+        Updates.Attach(dispatcher);
 
         MainWindow = new MainWindow();
         MainWindow.Closed += async (_, _) => await Device.DisconnectAsync();

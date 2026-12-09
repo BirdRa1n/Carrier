@@ -109,13 +109,26 @@ dotnet test apps/windows/Carrier.sln
 dotnet run --project apps/windows/src/Carrier.App
 ```
 
+## Updates and releases
+
+Installed copies update themselves from [GitHub Releases](https://github.com/BirdRa1n/Carrier/releases)
+with [Velopack](https://velopack.io): the app checks shortly after start and every 6 hours,
+downloads the new version in the background and installs it on restart or at the next start.
+`Program.cs` runs Velopack before WinUI starts, and `Services/UpdateService.cs` drives the check,
+the download and the "Atualização pronta" (*Update ready*) banner.
+
+Release builds come from [`build/pack.ps1`](build/pack.ps1), which publishes the app
+self-contained and packs it with `vpk`. Pushing a tag such as `v0.2.0-beta.1` runs the
+[release workflow](../../.github/workflows/release.yml). The whole process, including how to test
+the updater locally, is in [docs/UPDATES.md](../../docs/UPDATES.md).
+
 ## App data and profiles
 
 Everything lives in `%LOCALAPPDATA%\Carrier\`:
 
 | File | Contents |
 |---|---|
-| `settings.json` | Appearance and the last port used |
+| `settings.json` | Appearance, the last port used and the automatic update switch |
 | `identity.json` | Private keys, encrypted with DPAPI (only this Windows user can open them) |
 | `msgid.txt` | `msg_id` counter, reserved in blocks of 64 before use |
 | `chats.json` | Contacts and message history |

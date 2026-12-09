@@ -36,7 +36,22 @@ public sealed partial class MainWindow : Window
         ResizeToDefault();
 
         NavView.SelectedItem = NavView.MenuItems[0];
+
+        App.Updates.UpdateReady += (_, _) => ShowUpdateBar();
+        if (App.Updates.CanRestart)
+        {
+            ShowUpdateBar();
+        }
     }
+
+    private void ShowUpdateBar()
+    {
+        UpdateBar.Message = $"A versão {App.Updates.AvailableVersion} do Carrier foi baixada. Ela é instalada quando você reiniciar o app; "
+            + "se preferir, ela entra sozinha na próxima vez que o Carrier abrir.";
+        UpdateBar.IsOpen = true;
+    }
+
+    private void OnRestartToUpdateClick(object sender, RoutedEventArgs e) => App.Updates.RestartToUpdate();
 
     [LibraryImport("user32.dll")]
     private static partial uint GetDpiForWindow(nint hwnd);

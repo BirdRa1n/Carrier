@@ -206,3 +206,26 @@ users. From now on:
 - **Rejected alternative:** keeping both languages side by side. Two copies drift apart quickly,
   and the protocol specification must have exactly one source of truth.
 - **Consequence:** `AGENTS.md` golden rule 7 was updated to match.
+
+## D-018 · App updates with Velopack from GitHub Releases; firmware on the website
+**Date:** 2026-12-08 · **Status:** accepted · details in [UPDATES.md](UPDATES.md)
+
+- **Where things are published:** app installers and update packages for every platform go into
+  one GitHub release per version (`v0.2.0-beta.1`), marked as a pre-release during the beta.
+  Device firmware is published on the project website, because it is flashed by hand and is
+  versioned on its own.
+- **Updater:** [Velopack](https://velopack.io) (MIT). It reads its feed directly from GitHub
+  Releases, downloads delta packages (a few hundred KB instead of ~110 MB), verifies them with
+  SHA-256, and applies them on restart or at the next start. The same library covers macOS later.
+- **Behaviour:** check 20 s after start and every 6 h, download in the background, then show a
+  banner with "Reiniciar e atualizar" (*Restart and update*). The app never restarts on its own,
+  because a radio transfer can take minutes. A failed check is silent: no internet is normal.
+- **Package id `CarrierMessenger`:** Velopack installs to `%LOCALAPPDATA%\<packId>` and deletes it
+  on uninstall, so the id must differ from the data folder `%LOCALAPPDATA%\Carrier`.
+- **Rejected alternatives:**
+  - MSIX with App Installer: needs a signing certificate from day one and a hosted
+    `.appinstaller` file, and the app runs unpackaged today.
+  - Inno Setup plus a homemade updater: we would have to write download, verification, delta and
+    restart logic ourselves.
+  - Updating the firmware from the app: the device has no update path over the host link yet;
+    this can be revisited with its own decision.

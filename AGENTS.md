@@ -65,6 +65,7 @@ session. Do not commit or switch branches unless the user asks.
 |---|---|---|
 | Firmware | `pio run -d firmware` | `pio test -d firmware -e native` |
 | Windows | `dotnet build apps/windows/Carrier.sln` | `dotnet test apps/windows/Carrier.sln` |
+| Windows release | `apps/windows/build/pack.ps1 -Version <x.y.z-beta.n> -Arch x64` (needs `vpk`) | see `docs/UPDATES.md` |
 
 Update this table when new projects appear or the commands change.
 

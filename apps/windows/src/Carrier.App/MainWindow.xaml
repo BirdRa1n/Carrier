@@ -12,6 +12,7 @@
     <Grid x:Name="RootGrid">
         <Grid.RowDefinitions>
             <RowDefinition Height="48" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -35,9 +36,22 @@
                 Text="Carrier" />
         </Grid>
 
+        <!-- A downloaded update waits for a restart (docs/UPDATES.md). -->
+        <InfoBar
+            x:Name="UpdateBar"
+            Grid.Row="1"
+            Margin="56,0,12,8"
+            IsClosable="True"
+            Severity="Informational"
+            Title="Atualização pronta">
+            <InfoBar.ActionButton>
+                <Button Click="OnRestartToUpdateClick" Content="Reiniciar e atualizar" Style="{StaticResource AccentButtonStyle}" />
+            </InfoBar.ActionButton>
+        </InfoBar>
+
         <NavigationView
             x:Name="NavView"
-            Grid.Row="1"
+            Grid.Row="2"
             IsBackButtonVisible="Collapsed"
             IsPaneToggleButtonVisible="False"
             IsSettingsVisible="True"
