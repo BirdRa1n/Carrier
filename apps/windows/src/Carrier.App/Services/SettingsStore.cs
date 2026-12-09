@@ -17,6 +17,11 @@ public enum VisualTheme
     Mesh,
 }
 
+/// <remarks>
+/// Properties whose default is not the type's default use <c>set</c>, not <c>init</c>: the JSON
+/// source generator assigns every <c>init</c> property, so one missing from an older file would
+/// get <c>false</c> instead of its initializer. Change settings through <c>with</c>.
+/// </remarks>
 public sealed record AppSettings
 {
     public VisualTheme Theme { get; init; } = VisualTheme.Fluent;
@@ -26,8 +31,19 @@ public sealed record AppSettings
     /// <summary>Serial port of the last successful connection, reconnected at startup.</summary>
     public string? LastPort { get; init; }
 
+    /// <summary>Bluetooth address of the last device connected over BLE, reconnected at startup.</summary>
+    public ulong? LastBleAddress { get; init; }
+
+    public string? LastBleName { get; init; }
+
     /// <summary>Download new versions in the background and install them on the next start.</summary>
-    public bool AutoUpdate { get; init; } = true;
+    public bool AutoUpdate { get; set; } = true;
+
+    /// <summary>Show Windows notifications for new messages, failed deliveries and device alerts.</summary>
+    public bool Notifications { get; set; } = true;
+
+    /// <summary>Closing the window keeps Carrier running in the notification area, still receiving.</summary>
+    public bool CloseToTray { get; set; } = true;
 }
 
 [JsonSourceGenerationOptions(WriteIndented = true, UseStringEnumConverter = true)]

@@ -323,3 +323,22 @@ users. From now on:
   that takes minutes. No change to the packet format, so older apps still decode the photo.
 - **Rejected:** stopping the photo while a message is pending (the sender cannot know a message is
   pending without hearing it), and a separate channel for control traffic (one radio, one channel).
+
+## D-023 · Windows app: BLE transport, notification area and notifications
+**Date:** 2026-12-08 · **Status:** accepted
+
+- **BLE** uses the WinRT `Windows.Devices.Bluetooth` APIs in `Carrier.Transport` (which now
+  targets `net10.0-windows10.0.19041.0`): an advertisement watcher filtered by the Carrier service
+  UUID, and `BleLink : IByteLink` that writes to RX without response in chunks of the negotiated
+  ATT payload and reads TX notifications. The same `HostLinkClient` runs on top, as with USB, and
+  the last device (port or Bluetooth address) is reconnected at startup.
+- **Notification area.** Closing the window hides it and Carrier keeps running, so messages keep
+  arriving; **Sair** (*Quit*) in the icon's menu ends it. A setting turns this off. The icon uses
+  `H.NotifyIcon.WinUI`, since WinUI 3 has no tray API.
+- **One instance per profile,** with a named mutex and event: a second launch shows the running
+  window. The Windows App SDK redirection (`AppInstance.RedirectActivationToAsync`) did not raise
+  `Activated` in the unpackaged app, so it is not used.
+- **Notifications** use `AppNotificationManager` (Windows App SDK): new messages, failed
+  deliveries, a lost device connection and a downloaded update. Nothing is shown for the
+  conversation the user is looking at. Clicking a message notification opens its conversation.
+

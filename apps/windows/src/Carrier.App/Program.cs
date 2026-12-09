@@ -1,4 +1,5 @@
 using Microsoft.UI.Dispatching;
+using Carrier.App.Services;
 using Microsoft.UI.Xaml;
 using Velopack;
 
@@ -17,6 +18,14 @@ public static class Program
         VelopackApp.Build().Run();
 
         WinRT.ComWrappersSupport.InitializeComWrappers();
+
+        // One instance per profile: it owns the serial port and keeps running in the tray, so a
+        // second launch just brings its window back.
+        if (!SingleInstance.TryClaim())
+        {
+            return;
+        }
+
         Application.Start(callback =>
         {
             var context = new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread());

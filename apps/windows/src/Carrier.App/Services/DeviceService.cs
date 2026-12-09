@@ -2,11 +2,18 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using Carrier.Core.Link;
 using Carrier.Core.Protocol;
+using Carrier.Transport.Ble;
 using Carrier.Transport.Serial;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.UI.Dispatching;
 
 namespace Carrier.App.Services;
+
+public enum DeviceTransport
+{
+    Usb,
+    Bluetooth,
+}
 
 public enum DeviceConnectionState
 {
@@ -59,9 +66,17 @@ public sealed partial class DeviceService : ObservableObject
     [NotifyPropertyChangedFor(nameof(RadioSummary))]
     public partial RadioConfig? Radio { get; private set; }
 
+    /// <summary>What the current (or last attempted) connection is: "COM5" or the BLE device's name.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(StatusText))]
+    [NotifyPropertyChangedFor(nameof(StatusText), nameof(ShortStatus))]
     public partial string? PortName { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatusText), nameof(ShortStatus))]
+    public partial DeviceTransport Transport { get; private set; }
+
+    /// <summary>Bluetooth address of the connected BLE device, if connected over BLE.</summary>
+    public ulong? BleAddress { get; private set; }
 
     /// <summary>Last connection error, shown until the next attempt.</summary>
     [ObservableProperty]
@@ -93,7 +108,7 @@ public sealed partial class DeviceService : ObservableObject
     public string StatusText => State switch
     {
         DeviceConnectionState.Connected when Info is { } info =>
-            $"Conectado por USB · {PortName} · nó {info.NodeIdText} · firmware {info.FirmwareVersion} · protocolo v{info.ProtocolVersion}",
+            $"Conectado por {TransportName} · {PortName} · nó {info.NodeIdText} · firmware {info.FirmwareVersion} · protocolo v{info.ProtocolVersion}",
         DeviceConnectionState.Connecting => $"Conectando a {PortName}…",
         _ when LastError is not null => LastError,
         _ => "Nenhum dispositivo conectado.",
@@ -104,11 +119,16 @@ public sealed partial class DeviceService : ObservableObject
     {
         DeviceConnectionState.Connected when Info is { } info => $"{PortName} · nó {info.NodeIdText} · firmware {info.FirmwareVersion}",
         DeviceConnectionState.Connecting => $"Conectando a {PortName}…",
-        _ => "Conecte um Carrier pela USB em Configurações.",
+        _ => "Conecte um Carrier pela USB ou por Bluetooth em Configurações.",
     };
+
+    private string TransportName => Transport == DeviceTransport.Bluetooth ? "Bluetooth" : "USB";
 
     public string RadioSummary => (Radio ?? RadioConfig.Default).Summary()
         + (Radio is null ? " (padrão). Todos os nós precisam usar a mesma configuração." : ". Todos os nós precisam usar a mesma configuração.");
+
+    /// <summary>Raised on the UI thread when the connection drops unexpectedly, with the message shown to the user.</summary>
+    public event EventHandler<string>? ConnectionLost;
 
     /// <summary>Raised on the serial reader thread for every packet the device delivers.</summary>
     public event EventHandler<ReceivedPacket>? PacketArrived;
@@ -143,37 +163,77 @@ public sealed partial class DeviceService : ObservableObject
 
     public static IReadOnlyList<SerialPortInfo> ListPorts() => SerialPortCatalog.GetPorts();
 
-    /// <summary>Reconnects to the last used port, silently, if it is present.</summary>
+    /// <summary>Reconnects, silently, to the last device used: the USB port if present, or the BLE device.</summary>
     public async Task TryAutoConnectAsync()
-    {
-        string? last = _settings.Current.LastPort;
-        if (last is null || !IsDisconnected)
-        {
-            return;
-        }
-
-        bool present = await Task.Run(() => ListPorts().Any(p => p.PortName.Equals(last, StringComparison.OrdinalIgnoreCase)));
-        if (present)
-        {
-            await ConnectAsync(last, remember: false, quiet: true);
-        }
-    }
-
-    public async Task ConnectAsync(string portName, bool remember = true, bool quiet = false)
     {
         if (!IsDisconnected)
         {
             return;
         }
 
-        PortName = portName;
+        AppSettings settings = _settings.Current;
+        if (settings.LastPort is { } last)
+        {
+            bool present = await Task.Run(() => ListPorts().Any(p => p.PortName.Equals(last, StringComparison.OrdinalIgnoreCase)));
+            if (present)
+            {
+                await ConnectAsync(last, remember: false, quiet: true);
+            }
+        }
+        else if (settings.LastBleAddress is { } address)
+        {
+            await ConnectBleAsync(address, settings.LastBleName ?? "Carrier BLE", remember: false, quiet: true);
+        }
+    }
+
+    public Task ConnectAsync(string portName, bool remember = true, bool quiet = false) =>
+        ConnectLinkAsync(
+            DeviceTransport.Usb,
+            portName,
+            async () => await SerialPortLink.OpenAsync(portName),
+            remember ? s => s with { LastPort = portName, LastBleAddress = null, LastBleName = null } : null,
+            quiet);
+
+    /// <summary>Connects to an ESP32 over Bluetooth LE (PROTOCOL.md §3.1).</summary>
+    public Task ConnectBleAsync(ulong address, string name, bool remember = true, bool quiet = false) =>
+        ConnectLinkAsync(
+            DeviceTransport.Bluetooth,
+            name,
+            async () =>
+            {
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+                try
+                {
+                    BleLink link = await BleLink.ConnectAsync(address, name, timeout.Token);
+                    BleAddress = address;
+                    return link;
+                }
+                catch (OperationCanceledException ex)
+                {
+                    throw new BleException("O dispositivo Bluetooth não respondeu a tempo. Ele está ligado e por perto?", ex);
+                }
+            },
+            remember ? s => s with { LastBleAddress = address, LastBleName = name, LastPort = null } : null,
+            quiet);
+
+    private async Task ConnectLinkAsync(
+        DeviceTransport transport, string label, Func<Task<IByteLink>> open, Func<AppSettings, AppSettings>? remember, bool quiet)
+    {
+        if (!IsDisconnected)
+        {
+            return;
+        }
+
+        Transport = transport;
+        BleAddress = null;
+        PortName = label;
         LastError = null;
         State = DeviceConnectionState.Connecting;
 
         HostLinkClient? client = null;
         try
         {
-            SerialPortLink link = await SerialPortLink.OpenAsync(portName);
+            IByteLink link = await open();
             client = new HostLinkClient(link);
             client.PacketReceived += OnPacketReceived;
             client.Disconnected += OnDisconnected;
@@ -191,9 +251,9 @@ public sealed partial class DeviceService : ObservableObject
             Stats = null;
             State = DeviceConnectionState.Connected;
 
-            if (remember)
+            if (remember is not null)
             {
-                _settings.Update(s => s with { LastPort = portName });
+                _settings.Update(remember);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or TimeoutException or HostLinkException or InvalidOperationException or ArgumentException)
@@ -205,7 +265,7 @@ public sealed partial class DeviceService : ObservableObject
             }
 
             State = DeviceConnectionState.Disconnected;
-            LastError = quiet ? null : DescribeConnectError(portName, ex);
+            LastError = quiet ? null : DescribeConnectError(label, ex);
         }
     }
 
@@ -222,8 +282,8 @@ public sealed partial class DeviceService : ObservableObject
         ResetConnection(error: null);
     }
 
-    /// <summary>Stops reconnecting to the remembered port at startup.</summary>
-    public void ForgetPort() => _settings.Update(s => s with { LastPort = null });
+    /// <summary>Stops reconnecting to the remembered port or BLE device at startup.</summary>
+    public void ForgetPort() => _settings.Update(s => s with { LastPort = null, LastBleAddress = null, LastBleName = null });
 
     public async Task SetRelayAsync(bool enabled)
     {
@@ -291,6 +351,7 @@ public sealed partial class DeviceService : ObservableObject
         UnauthorizedAccessException => $"{port} continua em uso por outro programa (monitor serial, IDE?). Feche-o e tente de novo.",
         TimeoutException => $"{port} abriu, mas o dispositivo não respondeu. Confira se o firmware do Carrier está gravado.",
         HostLinkException h => h.Message,
+        BleException b => b.Message,
         _ => $"Não foi possível abrir {port}: {ex.Message}",
     };
 
@@ -316,7 +377,14 @@ public sealed partial class DeviceService : ObservableObject
             if (ReferenceEquals(sender, _client))
             {
                 _client = null;
-                ResetConnection(cause is null ? null : $"Conexão com {PortName} perdida. O cabo foi desconectado?");
+                string? error = cause is null ? null : Transport == DeviceTransport.Bluetooth
+                    ? $"Conexão Bluetooth com {PortName} perdida. O dispositivo está longe ou foi desligado?"
+                    : $"Conexão com {PortName} perdida. O cabo foi desconectado?";
+                ResetConnection(error);
+                if (error is not null)
+                {
+                    ConnectionLost?.Invoke(this, error);
+                }
             }
         });
     }

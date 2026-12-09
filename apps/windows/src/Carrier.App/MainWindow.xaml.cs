@@ -37,10 +37,31 @@ public sealed partial class MainWindow : Window
 
         NavView.SelectedItem = NavView.MenuItems[0];
 
+        Activated += (_, e) => IsInForeground = e.WindowActivationState != WindowActivationState.Deactivated;
+
         App.Updates.UpdateReady += (_, _) => ShowUpdateBar();
         if (App.Updates.CanRestart)
         {
             ShowUpdateBar();
+        }
+    }
+
+    /// <summary>The window is shown and has the focus.</summary>
+    public bool IsInForeground { get; private set; }
+
+    /// <summary>The user is looking at this contact's conversation right now.</summary>
+    public bool IsViewing(uint contact) =>
+        IsInForeground
+        && ContentFrame.CurrentSourcePageType == typeof(ConversationsPage)
+        && App.Conversations.SelectedConversation?.AddressValue == contact;
+
+    /// <summary>Opens the Conversations page on this contact's conversation.</summary>
+    public void ShowConversation(uint contact)
+    {
+        NavView.SelectedItem = NavView.MenuItems[0];
+        if (App.Conversations.Conversations.FirstOrDefault(c => c.AddressValue == contact) is { } conversation)
+        {
+            App.Conversations.SelectedConversation = conversation;
         }
     }
 

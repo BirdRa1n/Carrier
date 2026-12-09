@@ -40,37 +40,73 @@
 
             <TextBlock Style="{StaticResource CarrierSectionHeaderStyle}" Text="Dispositivo" />
 
-            <toolkit:SettingsCard Description="{x:Bind ViewModel.Device.StatusText, Mode=OneWay}" Header="Conexão USB">
-                <toolkit:SettingsCard.HeaderIcon>
-                    <FontIcon Glyph="&#xE88E;" />
-                </toolkit:SettingsCard.HeaderIcon>
+            <toolkit:SettingsExpander Description="{x:Bind ViewModel.Device.StatusText, Mode=OneWay}" Header="Conexão" IsExpanded="True">
+                <toolkit:SettingsExpander.HeaderIcon>
+                    <FontIcon Glyph="&#xE703;" />
+                </toolkit:SettingsExpander.HeaderIcon>
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <ProgressRing
                         Width="20"
                         Height="20"
                         IsActive="{x:Bind ViewModel.Device.IsBusy, Mode=OneWay}" />
-                    <ComboBox
-                        MinWidth="240"
-                        AutomationProperties.Name="Porta serial"
-                        DisplayMemberPath="DisplayName"
-                        IsEnabled="{x:Bind ViewModel.Device.IsDisconnected, Mode=OneWay}"
-                        ItemsSource="{x:Bind ViewModel.Ports}"
-                        PlaceholderText="Nenhuma porta encontrada"
-                        SelectedItem="{x:Bind ViewModel.SelectedPort, Mode=TwoWay}" />
-                    <Button
-                        AutomationProperties.Name="Atualizar portas"
-                        Command="{x:Bind ViewModel.RefreshPortsCommand}"
-                        IsEnabled="{x:Bind ViewModel.Device.IsDisconnected, Mode=OneWay}"
-                        ToolTipService.ToolTip="Atualizar a lista de portas">
-                        <FontIcon FontSize="14" Glyph="&#xE72C;" />
-                    </Button>
                     <Button
                         MinWidth="110"
-                        Command="{x:Bind ViewModel.ToggleConnectionCommand}"
-                        Content="{x:Bind ViewModel.Device.ConnectButtonText, Mode=OneWay}"
-                        Style="{StaticResource AccentButtonStyle}" />
+                        Command="{x:Bind ViewModel.DisconnectCommand}"
+                        Content="Desconectar"
+                        Visibility="{x:Bind views:BindHelpers.VisibleWhen(ViewModel.Device.IsConnected), Mode=OneWay}" />
                 </StackPanel>
-            </toolkit:SettingsCard>
+                <toolkit:SettingsExpander.Items>
+                    <toolkit:SettingsCard Description="ESP32 ou ESP8266 pelo cabo USB. Feche o monitor serial (PlatformIO, Arduino IDE) antes: a porta aceita um programa por vez." Header="USB">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE88E;" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <ComboBox
+                                MinWidth="240"
+                                AutomationProperties.Name="Porta serial"
+                                DisplayMemberPath="DisplayName"
+                                IsEnabled="{x:Bind ViewModel.Device.IsDisconnected, Mode=OneWay}"
+                                ItemsSource="{x:Bind ViewModel.Ports}"
+                                PlaceholderText="Nenhuma porta encontrada"
+                                SelectedItem="{x:Bind ViewModel.SelectedPort, Mode=TwoWay}" />
+                            <Button
+                                AutomationProperties.Name="Atualizar portas"
+                                Command="{x:Bind ViewModel.RefreshPortsCommand}"
+                                IsEnabled="{x:Bind ViewModel.Device.IsDisconnected, Mode=OneWay}"
+                                ToolTipService.ToolTip="Atualizar a lista de portas">
+                                <FontIcon FontSize="14" Glyph="&#xE72C;" />
+                            </Button>
+                            <Button
+                                MinWidth="110"
+                                AutomationProperties.Name="Conectar pela USB"
+                                Command="{x:Bind ViewModel.ConnectUsbCommand}"
+                                Content="Conectar"
+                                Style="{StaticResource AccentButtonStyle}" />
+                        </StackPanel>
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard Description="{x:Bind ViewModel.BleStatus, Mode=OneWay}" Header="Bluetooth">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE702;" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <ComboBox
+                                MinWidth="240"
+                                AutomationProperties.Name="Dispositivo Bluetooth"
+                                DisplayMemberPath="DisplayName"
+                                IsEnabled="{x:Bind ViewModel.Device.IsDisconnected, Mode=OneWay}"
+                                ItemsSource="{x:Bind ViewModel.BleDevices}"
+                                PlaceholderText="Nenhum dispositivo por perto"
+                                SelectedItem="{x:Bind ViewModel.SelectedBleDevice, Mode=TwoWay}" />
+                            <Button
+                                MinWidth="110"
+                                AutomationProperties.Name="Conectar por Bluetooth"
+                                Command="{x:Bind ViewModel.ConnectBleCommand}"
+                                Content="Conectar"
+                                Style="{StaticResource AccentButtonStyle}" />
+                        </StackPanel>
+                    </toolkit:SettingsCard>
+                </toolkit:SettingsExpander.Items>
+            </toolkit:SettingsExpander>
 
             <toolkit:SettingsCard Description="{x:Bind ViewModel.Device.RadioSummary, Mode=OneWay}" Header="Parâmetros de rádio">
                 <toolkit:SettingsCard.HeaderIcon>
@@ -90,6 +126,30 @@
                     OffContent="Desligado"
                     OnContent="Ligado"
                     Toggled="OnRelayToggled" />
+            </toolkit:SettingsCard>
+
+            <TextBlock Style="{StaticResource CarrierSectionHeaderStyle}" Text="Notificações" />
+
+            <toolkit:SettingsCard Description="Avisa sobre mensagens novas, entregas que falharam, o dispositivo desconectado e atualizações prontas." Header="Mostrar notificações">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xEA8F;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <ToggleSwitch
+                    AutomationProperties.Name="Mostrar notificações"
+                    IsOn="{x:Bind ViewModel.NotificationsEnabled, Mode=TwoWay}"
+                    OffContent="Desligado"
+                    OnContent="Ligado" />
+            </toolkit:SettingsCard>
+
+            <toolkit:SettingsCard Description="Ao fechar a janela, o Carrier fica na área de notificação e continua recebendo mensagens. Para sair, use o menu do ícone." Header="Continuar na bandeja">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE7C4;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <ToggleSwitch
+                    AutomationProperties.Name="Continuar na bandeja"
+                    IsOn="{x:Bind ViewModel.CloseToTray, Mode=TwoWay}"
+                    OffContent="Desligado"
+                    OnContent="Ligado" />
             </toolkit:SettingsCard>
 
             <TextBlock Style="{StaticResource CarrierSectionHeaderStyle}" Text="Conta e segurança" />

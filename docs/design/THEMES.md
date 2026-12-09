@@ -141,7 +141,8 @@ accent colour.
 | Section | Items |
 |---|---|
 | **Aparência** (*Appearance*) | Visual theme (cards with a thumbnail: Fluent · Rádio · Mesh), Mode (Sistema/Claro/Escuro), Use the Windows accent colour (Fluent only), Show radio metrics on messages |
-| **Dispositivo** (*Device*) | Connection (COM port or BLE), radio parameters (frequency, SF, BW, power, with the warning "todos os nós precisam usar a mesma configuração" — *all nodes must use the same configuration*), relay on/off, airtime limit |
+| **Dispositivo** (*Device*) | **Conexão** (*Connection*): an expander whose header shows the connection status and a *Desconectar* (*Disconnect*) button; its items are **USB** (COM port list, refresh, *Conectar*) and **Bluetooth** (Carrier devices nearby with their signal, *Conectar*; the description says when Bluetooth is off or missing). Then radio parameters (frequency, SF, BW, power, with the warning "todos os nós precisam usar a mesma configuração" — *all nodes must use the same configuration*), relay on/off, airtime limit |
+| **Notificações** (*Notifications*) | *Mostrar notificações* (*Show notifications*) and *Continuar na bandeja* (*Keep in the tray*: closing the window keeps Carrier running in the notification area), both on by default |
 | **Conta e segurança** (*Account and security*) | My ID and QR code, export an identity backup, delete the identity |
 | **Sobre** (*About*) | App, firmware and protocol versions, with a **Novidades** (*What's new*) link; **Atualizações** (*Updates*): status line, *Procurar atualizações* or *Reiniciar e atualizar*, the *Atualizar automaticamente* switch and the channel (Beta) |
 

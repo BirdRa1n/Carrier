@@ -2,10 +2,10 @@
 
 The Carrier messaging app for Windows 10 (19041+) and Windows 11.
 
-> **Status (beta):** connects to the device over USB and exchanges end-to-end encrypted text
+> **Status (beta):** connects to the device over USB or Bluetooth LE and exchanges end-to-end encrypted text
 > messages and photos with another app over the radio (identity, contacts by code, safety number
 > verification, fragmentation and ACKs, and HD photos over STREAM with AVIF). Still missing:
-> groups, BLE and the SQLite database.
+> groups and the SQLite database.
 >
 > The app's user interface is in Brazilian Portuguese (pt-BR). UI strings quoted below are shown as
 > they appear in the app, with an English gloss in *italics*.
@@ -47,7 +47,7 @@ apps/windows/
 │   │   │                       PacketCipher (AEAD), SafetyNumber
 │   │   └── Messaging/          Messenger (fragments, acknowledges, retransmits), Reassembler,
 │   │                           AckPayload, MessageContent
-│   ├── Carrier.Transport/      SerialPortLink, SerialPortCatalog (BleLink: planned)
+│   ├── Carrier.Transport/      SerialPortLink, SerialPortCatalog, BleLink, BleScanner
 │   └── Carrier.Storage/        (planned) SQLite: contacts, conversations, messages
 │                               (for now, chats.json in the profile)
 └── tests/
@@ -74,6 +74,19 @@ reference when porting to Kotlin and Swift.
 - Connecting opens the port at 115200 8N1 with DTR/RTS off and sends `HELLO` with a few retries,
   because the ESP may reset and emit boot garbage when the port is opened.
 - Close any serial monitor (PlatformIO, Arduino IDE) first: a COM port accepts only one program.
+- `Configurações → Conexão → Bluetooth` lists the ESP32 boards nearby that advertise the Carrier
+  service (PROTOCOL.md §3.1); the ESP8266 has no Bluetooth. Frames travel over GATT exactly as over
+  USB. The last device used, USB or Bluetooth, is the one reconnected at startup.
+
+## Running in the background
+
+- Closing the window keeps Carrier in the notification area, still receiving. Clicking the icon
+  brings the window back; **Sair** (*Quit*) in its menu closes the app. `Configurações →
+  Notificações → Continuar na bandeja` (*Keep in the tray*) turns this off.
+- Windows notifications announce new messages, failed deliveries, a lost device connection and a
+  downloaded update (`Mostrar notificações`, *Show notifications*). Nothing is shown for the
+  conversation already on screen; clicking a message notification opens its conversation.
+- One instance runs per profile: launching Carrier again shows the running window.
 
 ## Themes: how to implement them
 
