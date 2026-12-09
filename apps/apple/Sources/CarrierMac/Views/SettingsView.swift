@@ -11,6 +11,8 @@ struct SettingsView: View {
                 .tabItem { Label("Dispositivo", systemImage: "antenna.radiowaves.left.and.right") }
             AccountSettings()
                 .tabItem { Label("Conta", systemImage: "person.crop.circle") }
+            UpdateSettings()
+                .tabItem { Label("Atualizações", systemImage: "arrow.down.circle") }
             AboutSettings()
                 .tabItem { Label("Sobre", systemImage: "info.circle") }
         }
@@ -237,7 +239,7 @@ struct AboutSettings: View {
     var body: some View {
         Form {
             Section {
-                LabeledContent("App", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")
+                LabeledContent("App", value: Updater.shared.currentVersion)
                 LabeledContent("Firmware", value: model.deviceInfo?.firmwareVersion ?? "—")
                 LabeledContent("Protocolo", value: "v\(HostLinkClient.supportedProtocolVersion)")
                 LabeledContent("Processador", value: Self.architecture)
@@ -261,5 +263,67 @@ struct AboutSettings: View {
     static var glassAvailable: Bool {
         if #available(macOS 26, *) { return true }
         return false
+    }
+}
+
+struct UpdateSettings: View {
+    @ObservedObject private var updater = Updater.shared
+
+    var body: some View {
+        Form {
+            Section {
+                LabeledContent("Versão instalada", value: updater.currentVersion)
+                HStack(spacing: 10) {
+                    statusIcon
+                    Text(statusText).foregroundStyle(.secondary)
+                    Spacer()
+                    if case let .ready(version) = updater.state {
+                        Link("Novidades", destination: updater.releasePage(version))
+                        Button("Reiniciar e atualizar") { updater.applyAndRestart() }.carrierProminentButton()
+                    } else {
+                        Button("Procurar atualizações") { Task { await updater.check() } }
+                            .disabled(updater.install == nil || updater.state == .checking || isDownloading)
+                    }
+                }
+                Toggle(isOn: $updater.automatic) {
+                    Text("Atualizar automaticamente")
+                    Text("Procura novas versões no GitHub ao abrir o app e a cada 6 horas, e baixa em segundo plano.")
+                }
+                .disabled(updater.install == nil)
+            } footer: {
+                Text("O Carrier está em beta e segue as versões beta. A atualização é instalada quando você reinicia pelo aviso ou sai do app; ele nunca reinicia sozinho, porque uma foto pode estar no meio do envio pelo rádio.")
+                    .font(.caption)
+            }
+        }
+        .formStyle(.grouped)
+        .frame(minHeight: 300)
+    }
+
+    private var isDownloading: Bool {
+        if case .downloading = updater.state { return true }
+        return false
+    }
+
+    @ViewBuilder
+    private var statusIcon: some View {
+        switch updater.state {
+        case .checking, .downloading: ProgressView().controlSize(.small)
+        case .ready: Image(systemName: "arrow.down.circle.fill").foregroundStyle(Color.accentColor)
+        case .upToDate: Image(systemName: "checkmark.circle.fill").foregroundStyle(CarrierColor.success)
+        case .failed: Image(systemName: "wifi.slash").foregroundStyle(.secondary)
+        case .unavailable, .idle: Image(systemName: "info.circle").foregroundStyle(.secondary)
+        }
+    }
+
+    private var statusText: String {
+        switch updater.state {
+        case let .unavailable(why): why
+        case .idle: "Ainda não verificado."
+        case .checking: "Procurando…"
+        case let .upToDate(date): "Você está na versão mais recente (verificado às \(Formats.time.string(from: date)))."
+        case let .downloading(version): "Baixando a versão \(version)…"
+        case let .ready(version): "Versão \(version) pronta para instalar."
+        case .failed: "Não foi possível verificar agora. Sem internet é normal; o app tenta de novo depois."
+        }
     }
 }

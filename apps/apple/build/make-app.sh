@@ -21,7 +21,8 @@ cp "$BIN" "$APP/Contents/MacOS/Carrier"
 for bundle in "$OUT"/*.bundle; do
     [ -e "$bundle" ] && cp -R "$bundle" "$APP/Contents/Resources/"
 done
-sed -e "s/__VERSION__/${VERSION%%-*}/" -e "s/__BUILD__/$BUILD/" build/Info.plist > "$APP/Contents/Info.plist"
+cp build/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+sed -e "s/__VERSION__/${VERSION%%-*}/" -e "s/__BUILD__/$BUILD/" -e "s/__FULLVERSION__/$VERSION/" build/Info.plist > "$APP/Contents/Info.plist"
 
 codesign --force --sign - --options runtime "$APP"
 lipo -info "$APP/Contents/MacOS/Carrier"

@@ -12,6 +12,7 @@ struct MainView: View {
                 .navigationSplitViewColumnWidth(min: 240, ideal: 280, max: 360)
         } detail: {
             detail
+                .safeAreaInset(edge: .top, spacing: 0) { UpdateBanner() }
         }
         .inspector(isPresented: $showInspector) {
             DetailsView()
@@ -201,5 +202,34 @@ struct DeviceCard: View {
         .buttonStyle(.plain)
         .carrierGlass(in: RoundedRectangle(cornerRadius: 14), interactive: true)
         .help("Ajustes do dispositivo")
+    }
+}
+
+/// "Atualização pronta" banner, shown when an update has been downloaded (docs/UPDATES.md).
+struct UpdateBanner: View {
+    @ObservedObject private var updater = Updater.shared
+    @State private var dismissed: String?
+
+    var body: some View {
+        if case let .ready(version) = updater.state, dismissed != version {
+            HStack(spacing: 10) {
+                Image(systemName: "arrow.down.circle.fill").foregroundStyle(Color.accentColor)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Atualização pronta").fontWeight(.medium)
+                    Text("Carrier \(version) será instalado quando você reiniciar ou sair do app.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Link("Novidades", destination: updater.releasePage(version))
+                Button("Depois") { dismissed = version }
+                Button("Reiniciar e atualizar") { updater.applyAndRestart() }
+                    .carrierProminentButton()
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .carrierGlass(in: RoundedRectangle(cornerRadius: 14))
+            .padding(.horizontal, 18)
+            .padding(.top, 8)
+        }
     }
 }

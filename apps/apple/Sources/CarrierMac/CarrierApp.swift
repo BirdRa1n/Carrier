@@ -6,6 +6,12 @@ struct CarrierApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var model = AppModel.shared
 
+    init() {
+        // Velopack may start the app with a hook argument (--veloapp-install, …); there is
+        // nothing to do for them on macOS, so exit at once as the Velopack SDK would.
+        if CommandLine.arguments.contains(where: { $0.hasPrefix("--veloapp-") }) { exit(0) }
+    }
+
     var body: some Scene {
         Window("Carrier", id: "main") {
             MainView()
@@ -14,6 +20,10 @@ struct CarrierApp: App {
         }
         .defaultSize(width: 1200, height: 760)
         .commands {
+            CommandGroup(after: .appInfo) {
+                Button("Procurar atualizações…") { Task { await Updater.shared.check() } }
+                    .disabled(Updater.shared.install == nil)
+            }
             CommandGroup(after: .newItem) {
                 OpenContactsCommand()
             }
@@ -54,7 +64,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // `swift run` starts the binary without a bundle; make it a regular app with a Dock icon.
         if Bundle.main.bundleIdentifier == nil { NSApp.setActivationPolicy(.regular) }
-        MainActor.assumeIsolated { AppModel.shared.start() }
+        MainActor.assumeIsolated {
+            AppModel.shared.start()
+            Updater.shared.start()
+        }
+    }
+
+    /// An update that was downloaded but not applied is installed as the app quits.
+    func applicationWillTerminate(_ notification: Notification) {
+        MainActor.assumeIsolated { Updater.shared.applyOnQuit() }
     }
 
     /// Closing the window keeps the menu bar extra (and the radio) running.

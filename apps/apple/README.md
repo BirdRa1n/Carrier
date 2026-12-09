@@ -4,8 +4,8 @@ The Carrier messaging app for macOS 14 Sonoma or later, on Apple silicon and Int
 
 > **Status (beta):** connects to the device over USB serial or Bluetooth LE and exchanges
 > end-to-end encrypted text and photos (JPEG, and HD AVIF over STREAM) with the Windows app. It
-> passes every vector in `protocol/test-vectors/`. Not yet: groups, notarized releases, automatic
-> updates.
+> passes every vector in `protocol/test-vectors/` and updates itself from GitHub Releases. Not yet:
+> groups, Developer ID signing and notarization.
 >
 > The UI is in Brazilian Portuguese (pt-BR). Design: [docs/design/MACOS.md](../../docs/design/MACOS.md).
 
@@ -39,7 +39,7 @@ apps/apple/
 │   ├── CarrierTransport/   SerialPortLink + SerialPortCatalog (macOS), BleCentral + BleLink
 │   └── CarrierMac/         the app: Services (AppModel, storage, image codec) and Views
 ├── Tests/CarrierCoreTests/ vectors + simulated radio (loss, retransmission, STREAM)
-└── build/                  Info.plist and make-app.sh
+└── build/                  Info.plist, AppIcon.icns (make-icon.swift), make-app.sh, pack.sh
 ```
 
 `CarrierCore` is a port of the Windows `Carrier.Core`; keep the two in step.
@@ -67,8 +67,16 @@ Bluetooth permission and notifications need the bundle from `make-app.sh`.
   permission the first time.
 - The last device is remembered and reconnected at startup and after an unexpected disconnection.
 
-## Releasing (not done yet)
+## Releases and updates
 
-A release build needs a Developer ID Application certificate, `codesign --options runtime` with
-that identity, and notarization (`xcrun notarytool submit … --wait`, then `xcrun stapler staple`).
-Velopack also supports macOS (D-018), so updates can follow the Windows flow later.
+Releases come from the [Release workflow](../../.github/workflows/release.yml) when a `v*` tag is
+pushed; see [docs/UPDATES.md](../../docs/UPDATES.md). `build/pack.sh <version>` does the same
+locally (needs `vpk`): it runs `make-app.sh`, packs the app with Velopack into the `osx` channel and
+builds `Carrier-<version>-macOS.dmg`. The app updates itself with `Services/Updater.swift` (D-020).
+
+During development the app is signed ad hoc and not notarized, so the first launch must be allowed
+in **System Settings → Privacy & Security → Open Anyway**. Before the stable release it needs a
+Developer ID Application certificate and notarization: pass `--signAppIdentity` and
+`--notaryProfile` to `vpk pack` in `pack.sh`.
+
+To redraw the icon, edit and run `swift build/make-icon.swift`.
