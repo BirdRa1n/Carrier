@@ -31,6 +31,9 @@ class BleTransport : public HostTransport,
   void onWrite(NimBLECharacteristic* chr, NimBLEConnInfo& info) override;
 
  private:
+  // Sends one notification, retrying while NimBLE has no buffer for it.
+  bool notifyWithRetry(const uint8_t* data, size_t len);
+
   const char* name_;
   NimBLECharacteristic* tx_ = nullptr;
   StreamBufferHandle_t rxBuffer_ = nullptr;

@@ -8,6 +8,9 @@ constexpr const char* kServiceUuid = "264f7996-024e-435b-8627-302907c86e2a";
 constexpr const char* kRxUuid = "cf05f6f3-8890-4985-b400-c980ed9f8ffb";
 constexpr const char* kTxUuid = "32ca8eb7-5f9c-4e0f-bd21-2814293b4520";
 constexpr size_t kRxBufferSize = 1024;
+// A refused notification is retried every kNotifyRetryMs, for at most kNotifyTimeoutMs.
+constexpr uint32_t kNotifyRetryMs = 5;
+constexpr uint32_t kNotifyTimeoutMs = 250;
 }  // namespace
 
 void BleTransport::begin() {
@@ -41,13 +44,30 @@ int BleTransport::read() {
 
 void BleTransport::write(const uint8_t* data, size_t len) {
   if (!connected_ || tx_ == nullptr) return;
-  // Cada notificação leva no máximo MTU − 3 bytes.
+  // Each notification carries at most MTU - 3 bytes, so a full packet's frame (~270 bytes) takes
+  // several. NimBLE refuses a notification when it runs out of buffers; the chunk must then be
+  // retried, not skipped: a missing chunk tears the frame, which the app drops on its CRC.
   const size_t chunk = mtu_ > 3 ? mtu_ - 3 : 20;
   for (size_t off = 0; off < len; off += chunk) {
     size_t n = (len - off) < chunk ? (len - off) : chunk;
-    tx_->setValue(data + off, n);
-    tx_->notify();
+    if (!notifyWithRetry(data + off, n)) {
+      // Give up on the rest of the frame, but end it with a delimiter so the app drops only this
+      // frame (bad CRC) instead of gluing the next one to it.
+      static const uint8_t kDelimiter = 0x00;
+      notifyWithRetry(&kDelimiter, 1);
+      return;
+    }
   }
+}
+
+bool BleTransport::notifyWithRetry(const uint8_t* data, size_t len) {
+  const uint32_t start = millis();
+  while (connected_) {
+    if (tx_->notify(data, len)) return true;
+    if (millis() - start >= kNotifyTimeoutMs) return false;
+    vTaskDelay(pdMS_TO_TICKS(kNotifyRetryMs));
+  }
+  return false;
 }
 
 bool BleTransport::takeDisconnectEvent() {
