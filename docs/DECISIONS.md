@@ -305,3 +305,21 @@ users. From now on:
 - **Interoperability:** the `content` vectors fix the byte layout. Codec 2 uses floating point, so
   two platforms may produce slightly different frames for the same audio; that is fine, because each
   side only has to decode what the other sent.
+
+## D-022 · STREAM photos are sent in short bursts with a listen window between them
+**Date:** 2026-12-09 · **Status:** accepted · details in [PROTOCOL.md §5.7](../protocol/PROTOCOL.md)
+
+- **Problem.** A photo went out as one burst of up to 255 packets, back to back. LoRa is
+  half-duplex, so for minutes the sender heard nothing: texts and ACKs from the other side were
+  lost, their retries ran out, and messages failed while a photo was being sent.
+- **Decision.** Senders split each STREAM round into bursts of at most **16** packets and stay
+  silent for a *listen window* (2 × a 255-byte packet's airtime + 1 s, extended while packets keep
+  arriving) between bursts. Every node that hears a fragment holds its own transmissions until the
+  burst should be over, so its text or ACK goes out in the window instead of colliding. A NACK
+  heard mid-round is stale and ignored; a complete ACK ends the transfer early.
+- **Status per app:** Windows follows it. The macOS app does not yet (pending, see
+  `apps/apple/README.md`).
+- **Cost.** One listen window (a few seconds at SF9) every 16 packets, a small share of a transfer
+  that takes minutes. No change to the packet format, so older apps still decode the photo.
+- **Rejected:** stopping the photo while a message is pending (the sender cannot know a message is
+  pending without hearing it), and a separate channel for control traffic (one radio, one channel).

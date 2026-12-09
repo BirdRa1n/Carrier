@@ -86,6 +86,12 @@ public sealed class Messenger : IDisposable
 {
     public const int MaxAttempts = 4;
 
+    /// <summary>
+    /// Packets per STREAM burst (§5.7). The radio is half-duplex: between bursts the sender stops
+    /// for <see cref="ListenWindow"/> so the other side can talk (a reply, an ACK).
+    /// </summary>
+    public const int StreamBurstSize = 16;
+
     /// <summary>Upper bound of the random delay a relay waits before repeating a packet (§4.3).</summary>
     private static readonly TimeSpan RelayDelay = TimeSpan.FromMilliseconds(500);
 
@@ -101,6 +107,10 @@ public sealed class Messenger : IDisposable
     private TimeSpan? _ackTimeout;
     private TimeSpan? _fragmentGap;
     private TimeSpan? _repeatAckInterval;
+    private TimeSpan? _packetAirtime;
+    private TimeSpan? _listenWindow;
+    private DateTimeOffset _channelBusyUntil;
+    private DateTimeOffset _lastHeardAt;
 
     public Messenger(CarrierIdentity me, IMessageIdSource ids, Func<uint, ConversationKey?> keyFor, TimeProvider? time = null)
     {
@@ -149,6 +159,26 @@ public sealed class Messenger : IDisposable
         get => _repeatAckInterval ?? LoRaAirtime.Estimate(Radio, PacketBudget.MaxPacketLength) + TimeSpan.FromSeconds(1);
         set => _repeatAckInterval = value;
     }
+
+    /// <summary>Airtime of a full 255-byte packet. Derived from the radio settings unless set.</summary>
+    public TimeSpan PacketAirtime
+    {
+        get => _packetAirtime ?? LoRaAirtime.Estimate(Radio, PacketBudget.MaxPacketLength);
+        set => _packetAirtime = value;
+    }
+
+    /// <summary>
+    /// Pause after each STREAM burst, long enough for the other side to send one packet and for
+    /// us to acknowledge it (§5.7). Derived from the radio settings unless set.
+    /// </summary>
+    public TimeSpan ListenWindow
+    {
+        get => _listenWindow ?? (PacketAirtime * 2) + TimeSpan.FromSeconds(1);
+        set => _listenWindow = value;
+    }
+
+    /// <summary>Longest a transmission waits for a burst it is hearing to end before going anyway.</summary>
+    private TimeSpan MaxDeferral => (PacketAirtime * StreamBurstSize) + ListenWindow;
 
     public OutgoingMessage SendText(uint to, string text) => Send(to, MessageContent.FromText(text));
 
@@ -215,6 +245,11 @@ public sealed class Messenger : IDisposable
         ArgumentNullException.ThrowIfNull(packet);
 
         RadioHeader? header = RadioHeader.TryParse(packet.Packet);
+        if (header is not null)
+        {
+            NoteChannelActivity(header);
+        }
+
         if (header is null
             || header.Version != 0
             || header.Destination != _me.Address
@@ -236,6 +271,74 @@ public sealed class Messenger : IDisposable
             case RadioPacketType.Stream:
                 OnStream(header, plaintext!, packet);
                 break;
+        }
+    }
+
+    /// <summary>
+    /// Remembers when the channel was last heard and, for a fragment, when its burst should end.
+    /// The sender of a burst cannot hear while it transmits, so anything we send before the
+    /// burst's last packet is lost (§5.7, "Sharing the channel").
+    /// </summary>
+    private void NoteChannelActivity(RadioHeader header)
+    {
+        lock (_gate)
+        {
+            DateTimeOffset now = _time.GetUtcNow();
+            _lastHeardAt = now;
+            if (header.Flags.HasFlag(RadioPacketOptions.Fragment) && header.FragmentCount > 0)
+            {
+                int remaining = header.FragmentCount - 1 - header.FragmentIndex;
+                _channelBusyUntil = remaining > 0 ? now + (PacketAirtime * remaining) + RelayDelay : now;
+            }
+        }
+    }
+
+    /// <summary>Waits until a burst we are hearing has ended, or at most <see cref="MaxDeferral"/>.</summary>
+    private async Task WaitForClearChannelAsync()
+    {
+        DateTimeOffset deadline = _time.GetUtcNow() + MaxDeferral;
+        while (true)
+        {
+            DateTimeOffset now = _time.GetUtcNow();
+            TimeSpan wait;
+            lock (_gate)
+            {
+                wait = _channelBusyUntil - now;
+            }
+
+            if (wait <= TimeSpan.Zero || now >= deadline)
+            {
+                return;
+            }
+
+            await Task.Delay(wait < deadline - now ? wait : deadline - now, _time).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// The pause between two STREAM bursts: <see cref="ListenWindow"/>, extended while the other
+    /// side is still talking, up to twice the window.
+    /// </summary>
+    private async Task ListenAsync()
+    {
+        DateTimeOffset limit = _time.GetUtcNow() + (ListenWindow * 2);
+        await Task.Delay(ListenWindow, _time).ConfigureAwait(false);
+        TimeSpan quiet = (PacketAirtime / 2) + TimeSpan.FromMilliseconds(300);
+        while (true)
+        {
+            DateTimeOffset now = _time.GetUtcNow();
+            DateTimeOffset heard;
+            lock (_gate)
+            {
+                heard = _lastHeardAt;
+            }
+
+            if (now - heard >= quiet || now >= limit)
+            {
+                return;
+            }
+
+            await Task.Delay(quiet, _time).ConfigureAwait(false);
         }
     }
 
@@ -396,8 +499,31 @@ public sealed class Messenger : IDisposable
                 message.FragmentsToSend = symbols.Count;
                 Update(message, DeliveryState.Sending);
 
-                foreach ((int Layer, int Esi)[] burst in symbols.Chunk(PacketBudget.MaxFragments))
+                (int Layer, int Esi)[][] bursts = symbols.Chunk(StreamBurstSize).ToArray();
+                for (int b = 0; b < bursts.Length; b++)
                 {
+                    (int Layer, int Esi)[] burst = bursts[b];
+                    if (b > 0)
+                    {
+                        // Let the other side talk between bursts (§5.7).
+                        await ListenAsync().ConfigureAwait(false);
+                        if (ack.Task.IsCompletedSuccessfully)
+                        {
+                            if (ack.Task.Result.Complete)
+                            {
+                                Update(message, DeliveryState.Delivered);
+                                return;
+                            }
+
+                            // A request made before this round ended is stale: wait for a fresh one.
+                            ack = new TaskCompletionSource<AckPayload>(TaskCreationOptions.RunContinuationsAsynchronously);
+                            lock (_gate)
+                            {
+                                _awaitingAcks[message.MessageId] = (message.To, ack);
+                            }
+                        }
+                    }
+
                     // The first burst carries the stream id; every later burst gets a fresh msg_id (§5.7).
                     uint burstId = first ? message.MessageId : _ids.Allocate();
                     first = false;
@@ -758,6 +884,8 @@ public sealed class Messenger : IDisposable
 
     private async Task<TxResult> TransmitAsync(IRadioTransmitter transmitter, byte[] packet)
     {
+        // Talking over a burst we are hearing only collides with it; wait for its end.
+        await WaitForClearChannelAsync().ConfigureAwait(false);
         await _radio.WaitAsync().ConfigureAwait(false);
         try
         {

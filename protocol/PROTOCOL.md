@@ -336,9 +336,27 @@ Every packet is self-describing: the destination does not need to receive any pa
 to get started.
 
 **Sending.** The first burst carries, in order, all the symbols of layer 0 (`esi` from 0 to
-`K₀ + R₀ − 1`) and then those of layer 1. A burst has at most 255 packets; a larger photo
-continues in another burst, with another `msg_id`. Packets are spaced with the same interval as
-a fragmented DATA message, and the airtime limit of §4.3 still applies to every node.
+`K₀ + R₀ − 1`) and then those of layer 1. A burst has at most 255 packets, but senders **should** use bursts of at most **16** packets
+(see *Sharing the channel*); the photo continues in further bursts, each with another `msg_id`.
+The airtime limit of §4.3 still applies to every node.
+
+**Sharing the channel.** LoRa is half-duplex: a node that is transmitting hears nothing. A photo
+takes minutes, so without pauses everything the other side sends in the meantime (a text, an ACK)
+is lost and its retries run out. Two rules keep the channel shared:
+
+1. **The sender listens between bursts.** After each burst it stays silent for a *listen window*
+   of 2 × the airtime of a 255-byte packet + 1 s, extended while it keeps hearing packets, up to
+   twice the window. The window is shorter than the silence of the `status = 1` rule, so the
+   destination does not take it for the end of a round.
+2. **Everyone else waits for the burst to end.** A node that hears a fragment (`FRAG`) with
+   `frag_idx < frag_count − 1` holds its own transmissions (messages, ACKs) until the burst's last
+   packet arrives, or until the time the rest of the burst should take
+   (`(frag_count − 1 − frag_idx)` × the airtime of a 255-byte packet + 0.5 s), and then sends in
+   the window. It never waits longer than 16 packet airtimes + one window.
+
+A NACK that arrives in a listen window before the round is over is stale (more symbols are still
+coming); the sender ignores it and waits for the one sent after the round's last burst. An ACK
+with `status = 0` that arrives in a window ends the transfer right away.
 
 **Symbol request (NACK).** When the channel has been silent for the same time as in the
 `status = 1` rule (§5.6), the destination replies with an ACK with `status = 2`:
@@ -385,3 +403,4 @@ no reply. A preview that is already displayed remains valid even if the HD layer
 | v0-draft | 2026-12-08 | §5.7: the destination acknowledges a STREAM only while the channel is clear (end of burst or silence), because the sender cannot hear while transmitting |
 | v0-draft | 2026-12-08 | Document translated to English. No change to the protocol |
 | v0-draft | 2026-12-09 | §5.5: voice content (`content_type = 0x05`), Codec 2 in modes 1200 and 700C, 30 s limit. Vector `content` |
+| v0-draft | 2026-12-09 | §5.7: STREAM bursts of at most 16 packets with a listen window between them, and nodes hold their transmissions until a burst they hear ends, so messages and ACKs get through while a photo is sent. No change to the packet format |

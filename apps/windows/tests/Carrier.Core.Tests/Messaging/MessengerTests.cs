@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Carrier.Core.Crypto;
 using Carrier.Core.Link;
 using Carrier.Core.Messaging;
@@ -29,16 +29,20 @@ public sealed class MessengerTests : IDisposable
             AckTimeout = TimeSpan.FromSeconds(1),
             FragmentGap = TimeSpan.FromMilliseconds(200),
             RepeatAckInterval = TimeSpan.FromMilliseconds(300),
+            PacketAirtime = TimeSpan.FromMilliseconds(10),
+            ListenWindow = TimeSpan.FromMilliseconds(30),
         };
         _bobMessenger = new Messenger(_bob, new Counter(), a => a == _alice.Address ? _bobKey : null)
         {
             AckTimeout = TimeSpan.FromSeconds(1),
             FragmentGap = TimeSpan.FromMilliseconds(200),
             RepeatAckInterval = TimeSpan.FromMilliseconds(300),
+            PacketAirtime = TimeSpan.FromMilliseconds(10),
+            ListenWindow = TimeSpan.FromMilliseconds(30),
         };
 
-        _aliceMessenger.Transmitter = _air.Endpoint(_bobMessenger);
-        _bobMessenger.Transmitter = _air.Endpoint(_aliceMessenger);
+        _aliceMessenger.Transmitter = _air.Endpoint(_aliceMessenger, _bobMessenger);
+        _bobMessenger.Transmitter = _air.Endpoint(_bobMessenger, _aliceMessenger);
     }
 
     [Fact]
@@ -47,11 +51,11 @@ public sealed class MessengerTests : IDisposable
         Task<IncomingMessage> received = NextMessage(_bobMessenger);
         Task<OutgoingMessage> settled = Settled(_aliceMessenger);
 
-        _aliceMessenger.SendText(_bob.Address, "Olá, Bob!");
+        _aliceMessenger.SendText(_bob.Address, "OlÃ¡, Bob!");
 
         IncomingMessage incoming = await received.WaitAsync(Wait);
         Assert.Equal(_alice.Address, incoming.From);
-        Assert.Equal("Olá, Bob!", incoming.Content.Text);
+        Assert.Equal("OlÃ¡, Bob!", incoming.Content.Text);
         Assert.Equal(DeliveryState.Delivered, (await settled.WaitAsync(Wait)).State);
     }
 
@@ -218,7 +222,7 @@ public sealed class MessengerTests : IDisposable
         _air.Drop = _ => true;
         Task<OutgoingMessage> settled = Settled(_aliceMessenger);
 
-        _aliceMessenger.SendText(_bob.Address, "alô?");
+        _aliceMessenger.SendText(_bob.Address, "alÃ´?");
 
         OutgoingMessage message = await settled.WaitAsync(TimeSpan.FromSeconds(30));
         Assert.Equal(DeliveryState.NotConfirmed, message.State);
@@ -341,6 +345,50 @@ public sealed class MessengerTests : IDisposable
         Assert.Equal(new byte[] { 0, 3 }, nack.Need);
     }
 
+    [Fact]
+    public async Task Stream_is_sent_in_short_bursts()
+    {
+        (StreamLayer preview, StreamLayer full) = StreamLayers();
+        Task<OutgoingMessage> settled = Settled(_aliceMessenger);
+
+        _aliceMessenger.SendStream(_bob.Address, [preview, full]);
+
+        Assert.Equal(DeliveryState.Delivered, (await settled.WaitAsync(Wait)).State);
+        List<RadioHeader> stream = _air.Sent
+            .Where(p => p[0] == (byte)RadioPacketType.Stream)
+            .Select(p => RadioHeader.TryParse(p)!)
+            .ToList();
+        Assert.True(stream.Count > Messenger.StreamBurstSize);
+        Assert.All(stream, h => Assert.InRange(h.FragmentCount, 1, Messenger.StreamBurstSize));
+    }
+
+    [Fact]
+    public async Task Message_sent_while_a_photo_streams_is_delivered_between_bursts()
+    {
+        // A half-duplex channel: a node that is transmitting hears nothing, and overlapping
+        // transmissions collide. Bob gives up quickly, so only the listen windows can save his message.
+        _air.Airtime = TimeSpan.FromMilliseconds(15);
+        _aliceMessenger.PacketAirtime = _bobMessenger.PacketAirtime = _air.Airtime;
+        _aliceMessenger.ListenWindow = _bobMessenger.ListenWindow = TimeSpan.FromMilliseconds(80);
+        _bobMessenger.AckTimeout = TimeSpan.FromMilliseconds(150);
+        _aliceMessenger.FragmentGap = _bobMessenger.FragmentGap = TimeSpan.FromMilliseconds(400);
+
+        (StreamLayer preview, StreamLayer full) = StreamLayers();
+        Task<IncomingMessage> photo = NextFull(_bobMessenger, []);
+        Task<IncomingMessage> reply = NextMessage(_aliceMessenger);
+        Task<OutgoingMessage> photoSettled = Settled(_aliceMessenger);
+        Task<OutgoingMessage> replySettled = Settled(_bobMessenger);
+
+        _aliceMessenger.SendStream(_bob.Address, [preview, full]);
+        await Task.Delay(100);
+        _bobMessenger.SendText(_alice.Address, "Chegou?");
+
+        Assert.Equal("Chegou?", (await reply.WaitAsync(Wait)).Content.Text);
+        Assert.Equal(DeliveryState.Delivered, (await replySettled.WaitAsync(Wait)).State);
+        await photo.WaitAsync(Wait);
+        Assert.Equal(DeliveryState.Delivered, (await photoSettled.WaitAsync(Wait)).State);
+    }
+
     private static (StreamLayer Preview, StreamLayer Full) StreamLayers(double repair = 0.25)
     {
         var random = new Random(3);
@@ -408,13 +456,20 @@ public sealed class MessengerTests : IDisposable
         public uint Allocate() => Interlocked.Increment(ref _next);
     }
 
-    /// <summary>Carries packets between two messengers, optionally losing some.</summary>
+    /// <summary>
+    /// Carries packets between two messengers, optionally losing some. With an <see cref="Airtime"/>,
+    /// it behaves like a half-duplex radio channel: a packet arrives after its airtime, and is lost
+    /// if the receiver was transmitting meanwhile or another transmission overlapped it.
+    /// </summary>
     private sealed class Air
     {
         private readonly Lock _gate = new();
         private readonly List<byte[]> _sent = [];
+        private readonly List<(Messenger Sender, DateTime Start, DateTime End)> _transmissions = [];
 
         public Func<byte[], bool> Drop { get; set; } = _ => false;
+
+        public TimeSpan Airtime { get; set; } = TimeSpan.Zero;
 
         public List<byte[]> Sent
         {
@@ -427,24 +482,39 @@ public sealed class MessengerTests : IDisposable
             }
         }
 
-        public IRadioTransmitter Endpoint(Messenger receiver) => new Link(this, receiver);
+        public IRadioTransmitter Endpoint(Messenger sender, Messenger receiver) => new Link(this, sender, receiver);
 
-        private sealed class Link(Air air, Messenger receiver) : IRadioTransmitter
+        private sealed class Link(Air air, Messenger sender, Messenger receiver) : IRadioTransmitter
         {
-            public Task<TxResult> TransmitAsync(ReadOnlyMemory<byte> packet, CancellationToken cancellationToken = default)
+            public async Task<TxResult> TransmitAsync(ReadOnlyMemory<byte> packet, CancellationToken cancellationToken = default)
             {
                 byte[] bytes = packet.ToArray();
+                DateTime start = DateTime.UtcNow;
                 lock (air._gate)
                 {
                     air._sent.Add(bytes);
+                    air._transmissions.Add((sender, start, start + air.Airtime));
                 }
 
-                if (!air.Drop(bytes))
+                bool collided = false;
+                if (air.Airtime > TimeSpan.Zero)
+                {
+                    await Task.Delay(air.Airtime, cancellationToken);
+                    DateTime end = DateTime.UtcNow;
+                    lock (air._gate)
+                    {
+                        // Any other transmission overlapping this one: the receiver's own (it cannot
+                        // listen while it talks) or a third party's (a collision).
+                        collided = air._transmissions.Any(t => t.Sender != sender && t.Start < end && t.End > start);
+                    }
+                }
+
+                if (!collided && !air.Drop(bytes))
                 {
                     _ = Task.Run(() => receiver.HandlePacket(new ReceivedPacket(DateTimeOffset.UtcNow, -40, 10, bytes)), cancellationToken);
                 }
 
-                return Task.FromResult(new TxResult(HostStatus.Ok, TimeSpan.FromMilliseconds(100)));
+                return new TxResult(HostStatus.Ok, air.Airtime);
             }
         }
     }
