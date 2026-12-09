@@ -36,7 +36,7 @@ public sealed record MessageRecord
 
     public bool Outgoing { get; init; }
 
-    /// <summary>The text; empty for an image.</summary>
+    /// <summary>The text; empty for an image or a voice message.</summary>
     public required string Text { get; init; }
 
     /// <summary>File name of the image in <see cref="AppPaths.MediaDirectory"/>, for image messages.</summary>
@@ -51,6 +51,34 @@ public sealed record MessageRecord
 
     [JsonIgnore]
     public bool IsImage => ImageFile is not null;
+
+    /// <summary>
+    /// File name in <see cref="AppPaths.MediaDirectory"/> of a voice message: the §5.5 voice content
+    /// without the content type byte (Codec 2 frames, as sent).
+    /// </summary>
+    public string? VoiceFile { get; init; }
+
+    /// <summary>Length of the voice message, in milliseconds.</summary>
+    public int VoiceMs { get; init; }
+
+    [JsonIgnore]
+    public bool IsVoice => VoiceFile is not null;
+
+    [JsonIgnore]
+    public string? VoicePath => VoiceFile is null ? null : Path.Combine(AppPaths.MediaDirectory, VoiceFile);
+
+    /// <summary>One line for lists and notifications: the text, "Foto" or "Mensagem de voz · 0:07".</summary>
+    [JsonIgnore]
+    public string Summary => IsVoice
+        ? $"Mensagem de voz · {FormatDuration(VoiceMs)}"
+        : IsImage ? (string.IsNullOrWhiteSpace(Text) ? "Foto" : Text) : Text;
+
+    /// <summary>"0:07" or "1:05".</summary>
+    public static string FormatDuration(int milliseconds)
+    {
+        int seconds = (int)Math.Round(milliseconds / 1000.0);
+        return $"{seconds / 60}:{seconds % 60:00}";
+    }
 
     [JsonIgnore]
     public string? ImagePath => ImageFile is null ? null : Path.Combine(AppPaths.MediaDirectory, ImageFile);

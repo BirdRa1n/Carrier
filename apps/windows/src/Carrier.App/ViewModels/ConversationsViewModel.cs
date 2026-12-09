@@ -3,22 +3,34 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Globalization;
 using Carrier.App.Services;
+using Carrier.Core.Messaging;
 using Carrier.Core.Protocol;
+using Carrier.Voice;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.UI.Dispatching;
 
 namespace Carrier.App.ViewModels;
 
-public sealed partial class ConversationsViewModel : ObservableObject
+public sealed partial class ConversationsViewModel : ObservableObject, IDisposable
 {
     private static readonly CultureInfo Culture = CultureInfo.GetCultureInfo("pt-BR");
 
     private readonly MessagingService _messaging;
     private readonly Dictionary<Guid, MessageViewModel> _messagesById = [];
+    private VoiceRecorder? _recorder;
+    private VoicePlayer? _player;
 
     public ConversationsViewModel(DeviceService device, MessagingService messaging)
     {
         Device = device;
+        device.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(DeviceService.Radio))
+            {
+                OnPropertyChanged(nameof(RecordingCodec));
+            }
+        };
         _messaging = messaging;
 
         foreach (ContactEntry contact in messaging.Contacts)
@@ -52,9 +64,177 @@ public sealed partial class ConversationsViewModel : ObservableObject
     public partial ConversationViewModel? SelectedConversation { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DraftInfo))]
+    [NotifyPropertyChangedFor(nameof(DraftInfo), nameof(ShowMicButton), nameof(ShowSendButton))]
     [NotifyCanExecuteChangedFor(nameof(SendCommand))]
     public partial string Draft { get; set; } = string.Empty;
+
+    // --- Voice messages (PROTOCOL.md §5.5, D-021) ---
+
+    /// <summary>The microphone replaces the send button while the draft is empty.</summary>
+    public bool ShowMicButton => string.IsNullOrEmpty(Draft);
+
+    public bool ShowSendButton => !ShowMicButton;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsComposing))]
+    public partial bool IsRecording { get; private set; }
+
+    public bool IsComposing => !IsRecording;
+
+    /// <summary>"0:04 / 0:30".</summary>
+    [ObservableProperty]
+    public partial string RecordingTime { get; private set; } = string.Empty;
+
+    /// <summary>Microphone level, 0–100.</summary>
+    [ObservableProperty]
+    public partial double RecordingLevel { get; private set; }
+
+    /// <summary>Radio cost of what has been recorded, e.g. "1,5 KB · 7 pacotes".</summary>
+    [ObservableProperty]
+    public partial string RecordingCost { get; private set; } = string.Empty;
+
+    /// <summary>More than 7 packets (over ~10 s): shown as a warning.</summary>
+    [ObservableProperty]
+    public partial bool RecordingCostIsHigh { get; private set; }
+
+    /// <summary>"Codec 2 a 1200 bit/s".</summary>
+    public string RecordingCodec => VoiceMode == VoiceMode.Mode1200 ? "Codec 2 a 1200 bit/s" : "Codec 2 a 700 bit/s (SF11–SF12)";
+
+    private int SpreadingFactor => (Device.Radio ?? RadioConfig.Default).SpreadingFactor;
+
+    private VoiceMode VoiceMode => VoiceContent.ModeFor(SpreadingFactor);
+
+    private int VoiceLimitSeconds => VoiceContent.MaxSecondsFor(SpreadingFactor);
+
+    private VoicePlayer Player
+    {
+        get
+        {
+            if (_player is null)
+            {
+                _player = new VoicePlayer(DispatcherQueue.GetForCurrentThread());
+                _player.PropertyChanged += OnPlayerPropertyChanged;
+            }
+
+            return _player;
+        }
+    }
+
+    /// <summary>Starts recording; returns an error message in Portuguese, or <c>null</c>.</summary>
+    public string? StartRecording()
+    {
+        if (SelectedConversation is null || !_messaging.HasIdentity || IsRecording)
+        {
+            return null;
+        }
+
+        _player?.Stop();
+        if (_recorder is null)
+        {
+            _recorder = new VoiceRecorder(DispatcherQueue.GetForCurrentThread());
+            _recorder.PropertyChanged += OnRecorderPropertyChanged;
+        }
+
+        if (_recorder.Start(VoiceLimitSeconds, () => SendRecording()) is { } error)
+        {
+            return error;
+        }
+
+        OnPropertyChanged(nameof(RecordingCodec));
+        UpdateRecording();
+        IsRecording = true;
+        return null;
+    }
+
+    [RelayCommand]
+    private void CancelRecording()
+    {
+        _recorder?.Cancel();
+        IsRecording = false;
+    }
+
+    /// <summary>Stops recording and sends it, unless it is shorter than half a second (an accidental click).</summary>
+    [RelayCommand]
+    private void SendRecording()
+    {
+        if (_recorder is null || !IsRecording)
+        {
+            return;
+        }
+
+        short[] samples = _recorder.Stop();
+        IsRecording = false;
+        if (samples.Length < VoiceContent.SampleRate / 2 || SelectedConversation is not { } conversation)
+        {
+            return;
+        }
+
+        int maxFrames = VoiceLimitSeconds * 1000 / VoiceContent.FrameMs;
+        if (VoiceCodec.Encode(samples, VoiceMode, maxFrames) is { } voice)
+        {
+            _messaging.SendVoice(conversation.AddressValue, voice);
+        }
+    }
+
+    /// <summary>Plays the voice message, or stops it if it is playing.</summary>
+    public void TogglePlayback(MessageViewModel message)
+    {
+        if (message.VoicePath is not { } path
+            || MessagingService.LoadVoice(new MessageRecord { Text = string.Empty, VoiceFile = Path.GetFileName(path) }) is not { } voice)
+        {
+            return;
+        }
+
+        Player.Toggle(message.Id, voice);
+    }
+
+    private void OnRecorderPropertyChanged(object? sender, PropertyChangedEventArgs e) => UpdateRecording();
+
+    private void UpdateRecording()
+    {
+        if (_recorder is null)
+        {
+            return;
+        }
+
+        int ms = (int)_recorder.Elapsed.TotalMilliseconds;
+        RecordingTime = $"{MessageRecord.FormatDuration(ms)} / {MessageRecord.FormatDuration(VoiceLimitSeconds * 1000)}";
+        RecordingLevel = _recorder.Level * 100;
+        int frames = Math.Clamp(ms / VoiceContent.FrameMs, 1, VoiceLimitSeconds * 1000 / VoiceContent.FrameMs);
+        int bytes = VoiceContent.ContentLength(frames, VoiceMode);
+        int packets = PacketBudget.PacketsFor(bytes);
+        RecordingCost = $"{FormatSize(bytes)} · {packets} {(packets == 1 ? "pacote" : "pacotes")}";
+        RecordingCostIsHigh = packets > 7;
+    }
+
+    private Guid? _playingId;
+
+    public void Dispose()
+    {
+        _recorder?.Dispose();
+        _player?.Dispose();
+    }
+
+    private void OnPlayerPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (_player is null)
+        {
+            return;
+        }
+
+        if (_playingId is { } previous && previous != _player.Playing && _messagesById.TryGetValue(previous, out MessageViewModel? old))
+        {
+            old.IsPlaying = false;
+            old.PlayProgress = 0;
+        }
+
+        _playingId = _player.Playing;
+        if (_playingId is { } id && _messagesById.TryGetValue(id, out MessageViewModel? current))
+        {
+            current.IsPlaying = true;
+            current.PlayProgress = _player.Progress * 100;
+        }
+    }
 
     public DeviceService Device { get; }
 
@@ -266,7 +446,7 @@ public sealed partial class ConversationsViewModel : ObservableObject
         MessageViewModel message = Create(record);
         _messagesById[record.Id] = message;
         conversation.Messages.Add(message);
-        string summary = record.IsImage ? "Foto" : record.Text;
+        string summary = record.Summary;
         conversation.LastMessage = record.Outgoing ? $"Você: {summary}" : summary;
         conversation.LastActivity = record.Timestamp.ToLocalTime().Date == DateTime.Today
             ? record.Timestamp.ToLocalTime().ToString("HH:mm", Culture)
@@ -281,7 +461,10 @@ public sealed partial class ConversationsViewModel : ObservableObject
         {
             Id = record.Id,
             Direction = record.Outgoing ? MessageDirection.Outgoing : MessageDirection.Incoming,
-            Kind = record.IsImage ? MessageKind.Image : MessageKind.Text,
+            Kind = record.IsVoice ? MessageKind.Voice : record.IsImage ? MessageKind.Image : MessageKind.Text,
+            VoicePath = record.VoicePath,
+            VoiceDuration = MessageRecord.FormatDuration(record.VoiceMs),
+            VoiceBars = record.IsVoice ? VoiceBars(record) : [],
             Text = record.Text,
             ImagePath = record.ImagePath,
             PixelWidth = record.ImageWidth,
@@ -322,6 +505,18 @@ public sealed partial class ConversationsViewModel : ObservableObject
     }
 
     private const double ImageBubbleWidth = 288;
+
+    /// <summary>Waveform of a voice message: 12–40 bars, 4–24 px tall.</summary>
+    private static double[] VoiceBars(MessageRecord record)
+    {
+        if (MessagingService.LoadVoice(record) is not { } voice)
+        {
+            return [];
+        }
+
+        int bars = Math.Clamp(voice.DurationMs / 500, 12, 40);
+        return [.. VoiceCodec.Levels(VoiceCodec.Decode(voice), bars).Select(l => 4 + (l * 20.0))];
+    }
 
     /// <summary>Size in the UI's style, e.g. "2,9 KB" or "870 B".</summary>
     public static string FormatSize(int bytes) => bytes < 1024

@@ -14,6 +14,7 @@ public enum MessageKind
 {
     Text,
     Image,
+    Voice,
 }
 
 public sealed partial class MessageViewModel : ObservableObject
@@ -64,4 +65,28 @@ public sealed partial class MessageViewModel : ObservableObject
     public partial bool IsTransferring { get; set; }
 
     public bool IsOutgoing => Direction == MessageDirection.Outgoing;
+
+    /// <summary>Full path of the voice file (§5.5 voice content), for voice messages.</summary>
+    public string? VoicePath { get; init; }
+
+    /// <summary>"0:07".</summary>
+    public string VoiceDuration { get; init; } = string.Empty;
+
+    /// <summary>Bar heights of the waveform, in pixels.</summary>
+    public IReadOnlyList<double> VoiceBars { get; init; } = [];
+
+    /// <summary>Accessible name, e.g. "Mensagem de voz de 0:07".</summary>
+    public string VoiceDescription => $"Mensagem de voz de {VoiceDuration}";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PlayGlyph), nameof(PlayLabel))]
+    public partial bool IsPlaying { get; set; }
+
+    /// <summary>Playback position, 0–100.</summary>
+    [ObservableProperty]
+    public partial double PlayProgress { get; set; }
+
+    public string PlayGlyph => IsPlaying ? "\uE769" : "\uE768";
+
+    public string PlayLabel => IsPlaying ? "Pausar" : "Ouvir mensagem de voz";
 }

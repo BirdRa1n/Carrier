@@ -29,6 +29,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Carrier.Core\Carrier.Core.csproj" />
     <ProjectReference Include="..\Carrier.Transport\Carrier.Transport.csproj" />
+    <ProjectReference Include="..\Carrier.Voice\Carrier.Voice.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -38,8 +39,11 @@
     <PackageReference Include="Magick.NET-Q8-AnyCPU" Version="15.1.2" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
+    <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.1" />
     <PackageReference Include="Velopack" Version="1.2.161" />
   </ItemGroup>
+
+  <Import Project="..\..\native\codec2\Codec2.targets" />
 
 </Project>

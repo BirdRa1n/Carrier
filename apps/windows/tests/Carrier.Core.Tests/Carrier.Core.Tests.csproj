@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Carrier.Core\Carrier.Core.csproj" />
+    <ProjectReference Include="..\..\src\Carrier.Voice\Carrier.Voice.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -26,5 +27,7 @@
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
   </ItemGroup>
+
+  <Import Project="..\..\native\codec2\Codec2.targets" />
 
 </Project>

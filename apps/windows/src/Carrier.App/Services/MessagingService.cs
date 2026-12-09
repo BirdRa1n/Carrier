@@ -250,6 +250,46 @@ public sealed partial class MessagingService : ObservableObject, IDisposable
         });
     }
 
+    /// <summary>Saves and sends a voice message (PROTOCOL.md §5.5); progress arrives through <see cref="SendProgress"/>.</summary>
+    public MessageRecord SendVoice(uint to, VoiceContent voice)
+    {
+        ArgumentNullException.ThrowIfNull(voice);
+        if (_messenger is not { } messenger)
+        {
+            throw new InvalidOperationException("Create an identity before sending.");
+        }
+
+        MessageContent content = MessageContent.FromVoice(voice);
+        OutgoingMessage outgoing = messenger.Send(to, content);
+        return Track(new MessageRecord
+        {
+            Contact = to,
+            Outgoing = true,
+            Text = string.Empty,
+            VoiceFile = SaveVoice(content),
+            VoiceMs = voice.DurationMs,
+            Timestamp = DateTimeOffset.Now,
+            MessageId = outgoing.MessageId,
+            Status = ToStatus(outgoing.State),
+            Detail = outgoing.FailureReason,
+        });
+    }
+
+    /// <summary>The voice content of a message, read from its file; <c>null</c> if missing or invalid.</summary>
+    public static VoiceContent? LoadVoice(MessageRecord record)
+    {
+        try
+        {
+            return record.VoicePath is { } path && File.Exists(path)
+                ? new MessageContent(MessageContentType.Voice, File.ReadAllBytes(path)).Voice
+                : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>
     /// Sends an HD photo as a layered STREAM (PROTOCOL.md §5.7): the preview first, then the full
     /// layer. The sender's own bubble shows the full layer, as the receiver will see it.
@@ -382,7 +422,8 @@ public sealed partial class MessagingService : ObservableObject, IDisposable
     {
         string? text = message.Content.Text;
         ImageContent? image = message.Content.Image;
-        if (text is null && image is null)
+        VoiceContent? voice = message.Content.Voice;
+        if (text is null && image is null && voice is null)
         {
             return;
         }
@@ -425,6 +466,8 @@ public sealed partial class MessagingService : ObservableObject, IDisposable
                 ImageWidth = image?.Width ?? 0,
                 ImageHeight = image?.Height ?? 0,
                 ImageBytes = image?.Data.Length ?? 0,
+                VoiceFile = voice is null ? null : SaveVoice(message.Content),
+                VoiceMs = voice?.DurationMs ?? 0,
                 Timestamp = message.ReceivedAt.ToLocalTime(),
                 MessageId = message.MessageId,
                 Status = MessageStatus.Received,
@@ -485,6 +528,13 @@ public sealed partial class MessagingService : ObservableObject, IDisposable
     public const string PreviewDetail = "prévia, a foto em HD ainda está chegando";
 
     /// <summary>Saves the image for display. AVIF is decoded to JPEG, since WinUI cannot show it everywhere.</summary>
+    private static string SaveVoice(MessageContent content)
+    {
+        string name = $"{Guid.NewGuid():N}.c2";
+        File.WriteAllBytes(Path.Combine(AppPaths.MediaDirectory, name), content.Body);
+        return name;
+    }
+
     private static string SaveImage(ImageContent image)
     {
         byte[] data = image.Data;

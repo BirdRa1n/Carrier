@@ -207,6 +207,22 @@ colours, so it follows light, dark and high contrast.
   caption `prévia, a foto em HD ainda está chegando` (*preview, the HD photo is still arriving*),
   and swaps it for the full photo when it completes.
 
+## Voice messages
+
+- **Voice bubble:** the usual bubble colours, sized to its content: a play/pause button (icon in
+  the bubble's text colour; accessible name "Ouvir mensagem de voz" — *Play voice message* — or
+  "Pausar" — *Pause*), the waveform (12–40 rounded 3 px bars at 60 % opacity, 4–24 px tall, from the
+  decoded audio) and the duration (`0:07`). While playing, a thin progress bar runs along the
+  bottom. The accessible name of the bubble is "Mensagem de voz de 0:07" (*Voice message of 0:07*);
+  the caption is the usual one. In the conversation list, "Mensagem de voz · 0:07".
+- **Composer:** with the message field empty, the accent send button becomes a microphone, with
+  the tooltip "Gravar mensagem de voz" (*Record a voice message*).
+- **Recording bar:** replaces the composer while recording, on `CarrierSurfaceAlt` with a
+  `CarrierBorder` outline and 8 px corners: Discard (✕, subtle, Esc), a 10 px dot in
+  `CarrierDanger`, the time against the limit (`0:04 / 0:30`), a 120 px microphone-level bar, the
+  cost on the right (`617 B · 3 pacotes`, `CarrierTextSecondary`; `CarrierWarning` above 7 packets;
+  the tooltip names the codec) and the accent send button (Enter).
+
 ### Photo viewer
 
 Clicking a photo (or pressing Enter/Space while it has focus; accessible name "Foto de 1280 × 800

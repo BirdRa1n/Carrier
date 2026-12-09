@@ -74,8 +74,8 @@ public sealed class NotificationService
 
     public void ShowMessage(MessageRecord message, string from)
     {
-        string text = message.IsImage
-            ? (string.IsNullOrWhiteSpace(message.Text) ? "📷 Foto" : $"📷 {message.Text}")
+        string text = message.IsVoice ? $"🎤 {message.Summary}"
+            : message.IsImage ? $"📷 {message.Summary}"
             : message.Text;
         Show(new AppNotificationBuilder()
             .AddArgument(ContactArgument, message.Contact.ToString("X8", CultureInfo.InvariantCulture))
@@ -91,7 +91,7 @@ public sealed class NotificationService
             return;
         }
 
-        string what = message.IsImage ? "A foto" : "A mensagem";
+        string what = message.IsVoice ? "A mensagem de voz" : message.IsImage ? "A foto" : "A mensagem";
         Show(new AppNotificationBuilder()
             .AddArgument(ContactArgument, message.Contact.ToString("X8", CultureInfo.InvariantCulture))
             .AddText($"{what} para {to} não foi entregue")

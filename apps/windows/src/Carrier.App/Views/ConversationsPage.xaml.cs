@@ -208,6 +208,22 @@ public sealed partial class ConversationsPage : Page
         ? $"cerca de {time.TotalSeconds:0} s"
         : string.Create(CultureInfo.GetCultureInfo("pt-BR"), $"cerca de {time.TotalMinutes:0.0} min");
 
+    private async void OnMicClick(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.StartRecording() is { } error)
+        {
+            await ShowMessageAsync("Não foi possível gravar", error);
+        }
+    }
+
+    private void OnVoicePlayClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is ViewModels.MessageViewModel message)
+        {
+            ViewModel.TogglePlayback(message);
+        }
+    }
+
     private async Task ShowMessageAsync(string title, string message)
     {
         var dialog = new ContentDialog { XamlRoot = XamlRoot, Title = title, Content = message, CloseButtonText = "Fechar" };

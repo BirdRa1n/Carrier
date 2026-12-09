@@ -352,3 +352,17 @@ users. From now on:
   rule.
 - Its tests use the same half-duplex channel model as the Windows tests (a packet is lost if any
   other transmission overlaps it), and the reply-during-a-photo test fails without the rule.
+
+## D-025 · Windows app: Codec 2 built with clang or gcc, audio through NAudio
+**Date:** 2026-12-09 · **Status:** accepted
+
+- **Codec.** The Windows app uses the same Codec 2 1.2.0 sources the macOS app vendors
+  (`apps/apple/Sources/CCodec2`), so both apps encode identically (D-021). MSVC cannot compile
+  them (C99 variable-length arrays), so `apps/windows/native/codec2/Codec2.targets` builds
+  `codec2.dll` with LLVM clang (x64 and Arm64, static CRT) or, without clang, MinGW gcc (x64). The
+  DLL exports only the seven functions the app calls (`codec2.def`) and is called through
+  `LibraryImport` in `Carrier.Voice`.
+- **Audio.** `NAudio.WinMM` (WaveIn/WaveOut) records and plays 8 kHz, 16-bit mono directly, with
+  no resampling code of our own.
+- **Rejected:** porting the codec to C# (large, and a second implementation that could drift), a
+  prebuilt binary in the repository (not reproducible), and CMake (a third tool for one DLL).

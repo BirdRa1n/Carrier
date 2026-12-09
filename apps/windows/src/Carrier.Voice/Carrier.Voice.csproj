@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Carrier.Voice</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <!-- codec2.dll itself is built by native/codec2/Codec2.targets in the projects that run it. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\Carrier.Core\Carrier.Core.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -42,6 +42,40 @@ public sealed class ContentVectorTests
     }
 
     [Theory]
+    [InlineData("voice Codec 2 1200, 10 s")]
+    [InlineData("voice Codec 2 700C, 2 s")]
+    public void Voice_content_matches_the_vector(string name)
+    {
+        JsonElement vector = Vectors.Case("content.json", name);
+        JsonElement input = vector.GetProperty("input");
+        JsonElement expected = vector.GetProperty("expected");
+        var voice = new VoiceContent((VoiceMode)input.GetProperty("mode").GetInt32(), input.Hex("frames"));
+
+        byte[] encoded = MessageContent.FromVoice(voice).Encode();
+
+        Assert.Equal(expected.Hex("plaintext"), encoded);
+        Assert.Equal(input.GetProperty("frame_count").GetInt32(), voice.FrameCount);
+        Assert.Equal(expected.GetProperty("duration_ms").GetInt32(), voice.DurationMs);
+        Assert.Equal(expected.GetProperty("fragment_count").GetInt32(), PacketBudget.PacketsFor(encoded.Length));
+
+        VoiceContent decoded = MessageContent.TryDecode(encoded)!.Voice!;
+        Assert.Equal(voice.Mode, decoded.Mode);
+        Assert.Equal(voice.Frames, decoded.Frames);
+    }
+
+    [Theory]
+    [InlineData(2, 5, 1, 6)]  // unknown codec
+    [InlineData(1, 6, 1, 6)]  // unknown mode
+    [InlineData(1, 5, 0, 0)]  // no frames
+    [InlineData(1, 5, 2, 6)]  // frame_count does not match the length
+    public void Invalid_voice_header_is_rejected(byte codec, byte mode, int frameCount, int frameBytes)
+    {
+        byte[] plaintext = [0x05, codec, mode, (byte)frameCount, (byte)(frameCount >> 8), .. new byte[frameBytes]];
+
+        Assert.Null(MessageContent.TryDecode(plaintext)!.Voice);
+    }
+
+    [Theory]
     [InlineData(1, 0, 120)]
     [InlineData(1, 4097, 120)]
     [InlineData(9, 160, 120)]

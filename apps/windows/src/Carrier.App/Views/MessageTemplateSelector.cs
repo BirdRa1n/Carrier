@@ -14,8 +14,14 @@ public sealed partial class MessageTemplateSelector : DataTemplateSelector
 
     public DataTemplate? OutgoingImage { get; set; }
 
+    public DataTemplate? IncomingVoice { get; set; }
+
+    public DataTemplate? OutgoingVoice { get; set; }
+
     protected override DataTemplate? SelectTemplateCore(object item) => item switch
     {
+        MessageViewModel { Kind: MessageKind.Voice, IsOutgoing: true } => OutgoingVoice,
+        MessageViewModel { Kind: MessageKind.Voice } => IncomingVoice,
         MessageViewModel { Kind: MessageKind.Image, IsOutgoing: true } => OutgoingImage,
         MessageViewModel { Kind: MessageKind.Image } => IncomingImage,
         MessageViewModel { IsOutgoing: true } => OutgoingText,

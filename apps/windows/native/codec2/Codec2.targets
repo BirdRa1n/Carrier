@@ -1,0 +1,40 @@
+<!--
+  Builds codec2.dll (Codec 2 1.2.0 speech codec, LGPL-2.1; PROTOCOL.md §5.5, D-021) from the
+  sources vendored for the macOS app, and copies it next to the project's output.
+  Import it in every project that runs voice code (the app and the tests).
+
+  Codec 2 uses C99 variable-length arrays, which MSVC does not support, so it is compiled with:
+  - LLVM clang (installed with Visual Studio's "C++ Clang tools" or from llvm.org; present on the
+    GitHub Windows runners): x64 and Arm64, static CRT;
+  - otherwise MinGW gcc on the PATH: x64 only.
+  The DLL is rebuilt only when a source file changes.
+-->
+<Project>
+  <PropertyGroup>
+    <Codec2Arch Condition="'$(Codec2Arch)' == '' and ('$(RuntimeIdentifier)' == 'win-arm64' or '$(Platform)' == 'ARM64')">arm64</Codec2Arch>
+    <Codec2Arch Condition="'$(Codec2Arch)' == ''">x64</Codec2Arch>
+    <Codec2Triple Condition="'$(Codec2Arch)' == 'arm64'">aarch64-pc-windows-msvc</Codec2Triple>
+    <Codec2Triple Condition="'$(Codec2Arch)' == 'x64'">x86_64-pc-windows-msvc</Codec2Triple>
+    <Codec2Source>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../apple/Sources/CCodec2'))</Codec2Source>
+    <Codec2Dll>$(MSBuildThisFileDirectory)bin\$(Codec2Arch)\codec2.dll</Codec2Dll>
+    <Codec2Clang Condition="'$(Codec2Clang)' == '' and Exists('$(ProgramFiles)\LLVM\bin\clang.exe')">$(ProgramFiles)\LLVM\bin\clang.exe</Codec2Clang>
+    <Codec2Clang Condition="'$(Codec2Clang)' == '' and '$(VsInstallRoot)' != '' and Exists('$(VsInstallRoot)\VC\Tools\Llvm\x64\bin\clang.exe')">$(VsInstallRoot)\VC\Tools\Llvm\x64\bin\clang.exe</Codec2Clang>
+    <Codec2Flags>-shared -O2 -w -D_USE_MATH_DEFINES -D_CRT_SECURE_NO_WARNINGS -I"$(Codec2Source)\src" -I"$(Codec2Source)\include" -I"$(Codec2Source)\include\codec2"</Codec2Flags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Codec2Input Include="$(Codec2Source)\src\*.c;$(Codec2Source)\src\*.h;$(Codec2Source)\include\**\*.h;$(MSBuildThisFileDirectory)codec2.def;$(MSBuildThisFileFullPath)" />
+    <Codec2C Include="$(Codec2Source)\src\*.c" />
+    <None Include="$(Codec2Dll)" Link="codec2.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
+  <Target Name="BuildCodec2" BeforeTargets="BeforeBuild" Inputs="@(Codec2Input)" Outputs="$(Codec2Dll)">
+    <MakeDir Directories="$(MSBuildThisFileDirectory)bin\$(Codec2Arch)" />
+    <Exec Condition="'$(Codec2Clang)' != ''"
+          Command="&quot;$(Codec2Clang)&quot; --target=$(Codec2Triple) -fuse-ld=lld -fms-runtime-lib=static $(Codec2Flags) @(Codec2C->'&quot;%(FullPath)&quot;', ' ') -Wl,/DEF:&quot;$(MSBuildThisFileDirectory)codec2.def&quot; -o &quot;$(Codec2Dll)&quot;" />
+    <Error Condition="'$(Codec2Clang)' == '' and '$(Codec2Arch)' != 'x64'"
+           Text="Building codec2.dll for $(Codec2Arch) needs LLVM clang (Visual Studio 'C++ Clang tools', or llvm.org). See apps/windows/README.md." />
+    <Exec Condition="'$(Codec2Clang)' == ''"
+          Command="gcc $(Codec2Flags) @(Codec2C->'&quot;%(FullPath)&quot;', ' ') &quot;$(MSBuildThisFileDirectory)codec2.def&quot; -static-libgcc -o &quot;$(Codec2Dll)&quot;" />
+  </Target>
+</Project>

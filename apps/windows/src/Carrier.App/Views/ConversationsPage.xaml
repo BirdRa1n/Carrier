@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Page
     x:Class="Carrier.App.Views.ConversationsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -153,6 +153,153 @@
                     </StackPanel>
                 </DataTemplate>
             </views:MessageTemplateSelector.OutgoingImage>
+
+            <views:MessageTemplateSelector.IncomingVoice>
+                <DataTemplate x:DataType="vm:MessageViewModel">
+                    <StackPanel HorizontalAlignment="Left" Spacing="4">
+                        <Border
+                            HorizontalAlignment="Left"
+                            Padding="6,6,14,6"
+                            AutomationProperties.Name="{x:Bind VoiceDescription}"
+                            Background="{ThemeResource CarrierBubbleInBrush}"
+                            BorderBrush="{ThemeResource CarrierBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="{StaticResource CarrierBubbleInCornerRadius}">
+                            <StackPanel Spacing="4">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <Button
+                                        Width="36"
+                                        Height="36"
+                                        Padding="0"
+                                        AutomationProperties.Name="{x:Bind PlayLabel, Mode=OneWay}"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        Click="OnVoicePlayClick"
+                                        ToolTipService.ToolTip="{x:Bind PlayLabel, Mode=OneWay}">
+                                        <FontIcon
+                                            FontSize="16"
+                                            Foreground="{ThemeResource CarrierBubbleInTextBrush}"
+                                            Glyph="{x:Bind PlayGlyph, Mode=OneWay}" />
+                                    </Button>
+                                    <ItemsControl
+                                        VerticalAlignment="Center"
+                                        AutomationProperties.AccessibilityView="Raw"
+                                        IsTabStop="False"
+                                        ItemsSource="{x:Bind VoiceBars}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Horizontal" Spacing="2" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="x:Double">
+                                                <Rectangle
+                                                    Width="3"
+                                                    Height="{x:Bind}"
+                                                    VerticalAlignment="Center"
+                                                    Fill="{ThemeResource CarrierBubbleInTextBrush}"
+                                                    Opacity="0.6"
+                                                    RadiusX="1.5"
+                                                    RadiusY="1.5" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock
+                                        VerticalAlignment="Center"
+                                        Foreground="{ThemeResource CarrierBubbleInTextBrush}"
+                                        Text="{x:Bind VoiceDuration}" />
+                                </StackPanel>
+                                <ProgressBar
+                                    AutomationProperties.Name="Reprodução"
+                                    Foreground="{ThemeResource CarrierBubbleInTextBrush}"
+                                    Maximum="100"
+                                    Visibility="{x:Bind IsPlaying, Mode=OneWay}"
+                                    Value="{x:Bind PlayProgress, Mode=OneWay}" />
+                            </StackPanel>
+                        </Border>
+                        <TextBlock
+                            Margin="4,0"
+                            Style="{StaticResource CarrierMetaTextStyle}"
+                            Text="{x:Bind Meta, Mode=OneWay}" />
+                    </StackPanel>
+                </DataTemplate>
+            </views:MessageTemplateSelector.IncomingVoice>
+
+            <views:MessageTemplateSelector.OutgoingVoice>
+                <DataTemplate x:DataType="vm:MessageViewModel">
+                    <StackPanel HorizontalAlignment="Right" Spacing="4">
+                        <Border
+                            HorizontalAlignment="Right"
+                            Padding="6,6,14,6"
+                            AutomationProperties.Name="{x:Bind VoiceDescription}"
+                            Background="{ThemeResource CarrierBubbleOutBrush}"
+                            CornerRadius="{StaticResource CarrierBubbleOutCornerRadius}">
+                            <StackPanel Spacing="4">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <Button
+                                        Width="36"
+                                        Height="36"
+                                        Padding="0"
+                                        AutomationProperties.Name="{x:Bind PlayLabel, Mode=OneWay}"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        Click="OnVoicePlayClick"
+                                        ToolTipService.ToolTip="{x:Bind PlayLabel, Mode=OneWay}">
+                                        <FontIcon
+                                            FontSize="16"
+                                            Foreground="{ThemeResource CarrierBubbleOutTextBrush}"
+                                            Glyph="{x:Bind PlayGlyph, Mode=OneWay}" />
+                                    </Button>
+                                    <ItemsControl
+                                        VerticalAlignment="Center"
+                                        AutomationProperties.AccessibilityView="Raw"
+                                        IsTabStop="False"
+                                        ItemsSource="{x:Bind VoiceBars}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Horizontal" Spacing="2" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="x:Double">
+                                                <Rectangle
+                                                    Width="3"
+                                                    Height="{x:Bind}"
+                                                    VerticalAlignment="Center"
+                                                    Fill="{ThemeResource CarrierBubbleOutTextBrush}"
+                                                    Opacity="0.6"
+                                                    RadiusX="1.5"
+                                                    RadiusY="1.5" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock
+                                        VerticalAlignment="Center"
+                                        Foreground="{ThemeResource CarrierBubbleOutTextBrush}"
+                                        Text="{x:Bind VoiceDuration}" />
+                                </StackPanel>
+                                <ProgressBar
+                                    AutomationProperties.Name="Reprodução"
+                                    Foreground="{ThemeResource CarrierBubbleOutTextBrush}"
+                                    Maximum="100"
+                                    Visibility="{x:Bind IsPlaying, Mode=OneWay}"
+                                    Value="{x:Bind PlayProgress, Mode=OneWay}" />
+                                <ProgressBar
+                                    AutomationProperties.Name="Progresso do envio"
+                                    Foreground="{ThemeResource CarrierBubbleOutTextBrush}"
+                                    Maximum="100"
+                                    Visibility="{x:Bind IsTransferring, Mode=OneWay}"
+                                    Value="{x:Bind Progress, Mode=OneWay}" />
+                            </StackPanel>
+                        </Border>
+                        <TextBlock
+                            Margin="4,0"
+                            HorizontalAlignment="Right"
+                            Style="{StaticResource CarrierMetaTextStyle}"
+                            Text="{x:Bind Meta, Mode=OneWay}" />
+                    </StackPanel>
+                </DataTemplate>
+            </views:MessageTemplateSelector.OutgoingVoice>
         </views:MessageTemplateSelector>
     </Page.Resources>
 
@@ -273,7 +420,7 @@
                 Margin="20,12,20,0"
                 IsClosable="False"
                 IsOpen="{x:Bind views:BindHelpers.Not(ViewModel.Device.IsConnected), Mode=OneWay}"
-                Message="As mensagens só saem quando um Carrier estiver conectado pela USB, em Configurações."
+                Message="As mensagens só saem quando um Carrier estiver conectado pela USB ou por Bluetooth, em Configurações."
                 Severity="Warning"
                 Title="Nenhum dispositivo conectado" />
 
@@ -294,11 +441,91 @@
                 </ListView.ItemsPanel>
             </ListView>
 
+            <!-- Recording a voice message (docs/design/THEMES.md, "Mensagem de voz") -->
+            <Grid
+                Grid.Row="3"
+                Margin="20,8,20,16"
+                Padding="8,6"
+                Background="{ThemeResource CarrierSurfaceAltBrush}"
+                BorderBrush="{ThemeResource CarrierBorderBrush}"
+                BorderThickness="1"
+                ColumnSpacing="12"
+                CornerRadius="8"
+                Visibility="{x:Bind ViewModel.IsRecording, Mode=OneWay}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="120" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Button
+                    Height="36"
+                    AutomationProperties.Name="Descartar gravação"
+                    Command="{x:Bind ViewModel.CancelRecordingCommand}"
+                    Style="{StaticResource SubtleButtonStyle}"
+                    ToolTipService.ToolTip="Descartar gravação (Esc)">
+                    <Button.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="Escape" />
+                    </Button.KeyboardAccelerators>
+                    <FontIcon FontSize="16" Glyph="&#xE711;" />
+                </Button>
+                <Ellipse
+                    Grid.Column="1"
+                    Width="10"
+                    Height="10"
+                    VerticalAlignment="Center"
+                    Fill="{ThemeResource CarrierDangerBrush}" />
+                <TextBlock
+                    Grid.Column="2"
+                    VerticalAlignment="Center"
+                    AutomationProperties.LiveSetting="Off"
+                    Text="{x:Bind ViewModel.RecordingTime, Mode=OneWay}" />
+                <ProgressBar
+                    Grid.Column="3"
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="Nível do microfone"
+                    Maximum="100"
+                    Value="{x:Bind ViewModel.RecordingLevel, Mode=OneWay}" />
+                <TextBlock
+                    Grid.Column="4"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Center"
+                    Foreground="{ThemeResource CarrierTextSecondaryBrush}"
+                    Style="{StaticResource CarrierMetaTextStyle}"
+                    Text="{x:Bind ViewModel.RecordingCost, Mode=OneWay}"
+                    ToolTipService.ToolTip="{x:Bind ViewModel.RecordingCodec, Mode=OneWay}"
+                    Visibility="{x:Bind views:BindHelpers.CollapsedWhen(ViewModel.RecordingCostIsHigh), Mode=OneWay}" />
+                <TextBlock
+                    Grid.Column="4"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Center"
+                    Foreground="{ThemeResource CarrierWarningBrush}"
+                    Style="{StaticResource CarrierMetaTextStyle}"
+                    Text="{x:Bind ViewModel.RecordingCost, Mode=OneWay}"
+                    ToolTipService.ToolTip="{x:Bind ViewModel.RecordingCodec, Mode=OneWay}"
+                    Visibility="{x:Bind ViewModel.RecordingCostIsHigh, Mode=OneWay}" />
+                <Button
+                    Grid.Column="5"
+                    Height="36"
+                    AutomationProperties.Name="Enviar mensagem de voz"
+                    Command="{x:Bind ViewModel.SendRecordingCommand}"
+                    Style="{StaticResource AccentButtonStyle}"
+                    ToolTipService.ToolTip="Enviar mensagem de voz (Enter)">
+                    <Button.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="Enter" />
+                    </Button.KeyboardAccelerators>
+                    <FontIcon FontSize="16" Glyph="&#xE724;" />
+                </Button>
+            </Grid>
+
             <Grid
                 Grid.Row="3"
                 Padding="20,8,20,16"
                 ColumnSpacing="8"
-                RowSpacing="4">
+                RowSpacing="4"
+                Visibility="{x:Bind ViewModel.IsComposing, Mode=OneWay}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -331,8 +558,20 @@
                     AutomationProperties.Name="Enviar"
                     Command="{x:Bind ViewModel.SendCommand}"
                     Style="{StaticResource AccentButtonStyle}"
-                    ToolTipService.ToolTip="Enviar (Enter)">
+                    ToolTipService.ToolTip="Enviar (Enter)"
+                    Visibility="{x:Bind ViewModel.ShowSendButton, Mode=OneWay}">
                     <FontIcon FontSize="16" Glyph="&#xE724;" />
+                </Button>
+                <Button
+                    Grid.Column="2"
+                    Height="36"
+                    AutomationProperties.Name="Gravar mensagem de voz"
+                    Click="OnMicClick"
+                    IsEnabled="{x:Bind ViewModel.HasSelection, Mode=OneWay}"
+                    Style="{StaticResource AccentButtonStyle}"
+                    ToolTipService.ToolTip="Gravar mensagem de voz"
+                    Visibility="{x:Bind ViewModel.ShowMicButton, Mode=OneWay}">
+                    <FontIcon FontSize="16" Glyph="&#xE720;" />
                 </Button>
                 <TextBlock
                     Grid.Row="1"

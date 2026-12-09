@@ -3,8 +3,9 @@
 The Carrier messaging app for Windows 10 (19041+) and Windows 11.
 
 > **Status (beta):** connects to the device over USB or Bluetooth LE and exchanges end-to-end encrypted text
-> messages and photos with another app over the radio (identity, contacts by code, safety number
-> verification, fragmentation and ACKs, and HD photos over STREAM with AVIF). Still missing:
+> messages, photos and voice messages with another app over the radio (identity, contacts by code,
+> safety number verification, fragmentation and ACKs, HD photos over STREAM with AVIF, and voice
+> with Codec 2). Still missing:
 > groups and the SQLite database.
 >
 > The app's user interface is in Brazilian Portuguese (pt-BR). UI strings quoted below are shown as
@@ -21,6 +22,7 @@ The Carrier messaging app for Windows 10 (19041+) and Windows 11.
 | Serial | `System.IO.Ports` |
 | BLE | `Windows.Devices.Bluetooth` (WinRT) |
 | Cryptography | NSec.Cryptography (libsodium) |
+| Voice | Codec 2 1.2.0 (`codec2.dll`, built from `apps/apple/Sources/CCodec2`), NAudio.WinMM for the microphone and playback |
 | Database | `Microsoft.Data.Sqlite` |
 | Keys | DPAPI (`ProtectedData`, user scope) |
 | Tests | xUnit, with the vectors from `protocol/test-vectors/` |
@@ -37,7 +39,8 @@ apps/windows/
 │   │   ├── Themes/             Fluent.xaml (Radio.xaml and Mesh.xaml: planned)
 │   │   ├── Styles/             shared styles, using Carrier* tokens only
 │   │   ├── Services/           AppPaths (profiles), SettingsStore, ThemeService, DeviceService,
-│   │   │                       MessagingService, IdentityStore (DPAPI), MessageIdStore, ChatStore
+│   │   │                       MessagingService, IdentityStore (DPAPI), MessageIdStore, ChatStore,
+│   │   │                       VoiceAudio (recorder, player)
 │   │   ├── ViewModels/         Conversations, Conversation, Message, Settings
 │   │   └── Views/              Conversations, Settings, Network, Contacts
 │   ├── Carrier.Core/           plain .NET, no UI: protocol, crypto, fragmentation, ACKs
@@ -48,8 +51,10 @@ apps/windows/
 │   │   └── Messaging/          Messenger (fragments, acknowledges, retransmits), Reassembler,
 │   │                           AckPayload, MessageContent
 │   ├── Carrier.Transport/      SerialPortLink, SerialPortCatalog, BleLink, BleScanner
+│   ├── Carrier.Voice/          VoiceCodec: Codec 2 encode/decode through codec2.dll
 │   └── Carrier.Storage/        (planned) SQLite: contacts, conversations, messages
 │                               (for now, chats.json in the profile)
+├── native/codec2/             Codec2.targets and codec2.def: builds codec2.dll with clang or gcc
 └── tests/
     └── Carrier.Core.Tests/     runs the test vectors
 ```
@@ -77,6 +82,17 @@ reference when porting to Kotlin and Swift.
 - `Configurações → Conexão → Bluetooth` lists the ESP32 boards nearby that advertise the Carrier
   service (PROTOCOL.md §3.1); the ESP8266 has no Bluetooth. Frames travel over GATT exactly as over
   USB. The last device used, USB or Bluetooth, is the one reconnected at startup.
+
+## Voice messages
+
+- With the message field empty, the send button becomes a microphone ("Gravar mensagem de voz" —
+  *Record a voice message*). The recording bar shows the time, the microphone level and the radio
+  cost (`1,5 KB · 7 pacotes` — *packets*); Enter or the send button sends, Esc discards. Recordings
+  under half a second are dropped.
+- Voice is 8 kHz mono encoded with Codec 2 (PROTOCOL.md §5.5, D-021): 1200 bit/s up to SF10, 700C
+  and a 15-second limit at SF11–SF12, otherwise 30 seconds. Recording stops and sends at the limit.
+- `Carrier.Voice` wraps the codec (`VoiceCodec.Encode`/`Decode`); the app keeps the received voice
+  content as `<id>.c2` in the profile's media folder and decodes it when played.
 
 ## Running in the background
 
@@ -107,8 +123,12 @@ reference when porting to Kotlin and Swift.
 
 ## Building and running
 
-Requirements: .NET SDK 10. Visual Studio 2022/2026 with the "Windows application development"
-workload is optional, and useful for editing XAML with Hot Reload.
+Requirements: .NET SDK 10, and a C compiler for `codec2.dll` (Codec 2 uses C99 variable-length
+arrays, which MSVC cannot compile): **LLVM clang** (Visual Studio's "C++ Clang tools" component or
+llvm.org; needed for Arm64, and present on the GitHub Windows runners) or **MinGW gcc** on the PATH
+(x64 only). `native/codec2/Codec2.targets` builds it before the app and the tests, and only again
+when a source changes. Visual Studio 2022/2026 with the "Windows application development" workload
+is optional, and useful for editing XAML with Hot Reload.
 
 ```powershell
 dotnet build apps/windows/Carrier.sln

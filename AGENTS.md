@@ -65,7 +65,7 @@ session. Do not commit or switch branches unless the user asks.
 | Area | Build | Test |
 |---|---|---|
 | Firmware | `pio run -d firmware` | `pio test -d firmware -e native` |
-| Windows | `dotnet build apps/windows/Carrier.sln` | `dotnet test apps/windows/Carrier.sln` |
+| Windows | `dotnet build apps/windows/Carrier.sln` (needs LLVM clang or MinGW gcc for `codec2.dll`) | `dotnet test apps/windows/Carrier.sln` |
 | Windows release | `apps/windows/build/pack.ps1 -Version <x.y.z-beta.n> -Arch x64` (needs `vpk`) | see `docs/UPDATES.md` |
 | macOS | `swift build --package-path apps/apple` | `swift test --package-path apps/apple` |
 | macOS app bundle | `apps/apple/build/make-app.sh <x.y.z-beta.n>` (universal, ad hoc signed) | `open apps/apple/.build/Carrier.app --args --demo` |
