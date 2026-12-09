@@ -16,7 +16,7 @@ they can talk to each other.
 | `dm-key.json` | X25519 + HKDF → conversation key (§5.3) | Apps |
 | `aead.json` | Nonce, AAD, plaintext → encrypted packet (§5.4) | Apps |
 | `fragmentation.json` | Long text → fragments → reassembly (§5.4, §5.5) | Apps |
-| `content.json` | Decrypted text and image content, and the image's fragments (§5.5) | Apps |
+| `content.json` | Decrypted text, image and voice content, and their fragments (§5.5) | Apps |
 | `stream.json` | GF(2⁸), Reed-Solomon symbols for two layers, decoding, encrypted STREAM packets and NACK (§5.7) | Apps |
 
 Section numbers (§) refer to [`PROTOCOL.md`](../PROTOCOL.md).

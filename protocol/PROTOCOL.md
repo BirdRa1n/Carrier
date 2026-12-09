@@ -226,7 +226,7 @@ Fragments are decrypted one by one and concatenated in order. The result is:
 
 | Field | Type |
 |---|---|
-| `content_type` | u8: `0x01` text, `0x02` image, `0x03` group invite, `0x04` read receipt |
+| `content_type` | u8: `0x01` text, `0x02` image, `0x03` group invite, `0x04` read receipt, `0x05` voice |
 | data | depends on the type |
 
 - **Text:** UTF-8.
@@ -242,6 +242,26 @@ Fragments are decrypted one by one and concatenated in order. The result is:
   - Photos larger than that are sent in layers over STREAM (§5.7), as **AVIF** (`mime = 3`).
     Anyone implementing §5.7 must be able to display AVIF.
   - The image is **re-encoded** from its pixels, with no metadata (EXIF, GPS, file name).
+- **Voice:** `codec u8`, `mode u8`, `frame_count u16`, then `frame_count` codec frames of fixed
+  size, back to back, up to the end of the content.
+  - `codec = 1` is [Codec 2](https://github.com/drowe67/codec2) (LGPL-2.1): 8 kHz mono speech,
+    the same codec used by digital voice radio (FreeDV, M17). `mode` is the Codec 2 mode number:
+
+    | `mode` | Codec 2 mode | Bit rate | Frame | Bytes per frame |
+    |---|---|---|---|---|
+    | 5 | 1200 | 1200 bit/s | 40 ms (320 samples) | 6 |
+    | 8 | 700C | 700 bit/s | 40 ms (320 samples) | 4 (28 bits, padded) |
+
+    Each frame is the output of `codec2_encode` as is (`codec2_bytes_per_frame` bytes, unused
+    low-order bits of the last byte set to zero). The duration is `frame_count × 40 ms`.
+  - The destination discards the message if `codec` or `mode` is unknown, if `frame_count` is 0,
+    or if the content length is not exactly `4 + frame_count × bytes_per_frame`.
+  - Limits for v0: at most **30 s** (750 frames). The sender uses mode **1200** at SF7–SF10 and
+    **700C** at SF11–SF12, where it also limits messages to **15 s**. 10 s of voice is a content of 1,505
+    bytes (7 packets) in 1200 and 1,005 bytes (5 packets) in 700C. The app should show the length and the
+    packet count while recording.
+  - Voice is sent like any other content (§5.4, §5.6): fragments with ACK and retransmission of the
+    missing ones. Every app must be able to decode both modes.
 
 ### 5.6 ACK
 
@@ -364,3 +384,4 @@ no reply. A preview that is already displayed remains valid even if the HD layer
 | v0-draft | 2026-12-08 | §4.2, §5.7: STREAM type for layered photos (preview + HD), with Cauchy Reed-Solomon and symbol requests (ACK `status = 2`). §5.5: `mime = 3` (AVIF). Vector `stream` |
 | v0-draft | 2026-12-08 | §5.7: the destination acknowledges a STREAM only while the channel is clear (end of burst or silence), because the sender cannot hear while transmitting |
 | v0-draft | 2026-12-08 | Document translated to English. No change to the protocol |
+| v0-draft | 2026-12-09 | §5.5: voice content (`content_type = 0x05`), Codec 2 in modes 1200 and 700C, 30 s limit. Vector `content` |

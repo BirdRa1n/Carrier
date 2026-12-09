@@ -214,6 +214,18 @@ def main():
          "expected": {"fragment_count": len(chunks), "fragments": chunks}},
     ])
 
+    # Voice (§5.5): fixed frame bytes, so the vector covers the layout, not audio decoding. In 700C
+    # only the top 28 bits of each 4-byte frame are used; the low nibble of the last byte is zero.
+    def voice_case(name, mode, frame_bytes, frames):
+        data = bytearray((i * 53 + mode) % 256 for i in range(frames * frame_bytes))
+        if mode == 8:
+            for f in range(frames):
+                data[f * frame_bytes + 3] &= 0xF0
+        plain = bytes([0x05]) + struct.pack("<BBH", 1, mode, frames) + bytes(data)
+        chunks = [plain[i:i + 222] for i in range(0, len(plain), 222)]
+        return {"name": name, "input": {"type": "voice", "codec": 1, "mode": mode, "frame_count": frames, "frames": bytes(data)},
+                "expected": {"plaintext": plain, "duration_ms": frames * 40, "fragment_count": len(chunks), "fragments": chunks}}
+
     # Decrypted DATA content (§5.5). The image bytes are a fixed pattern framed by JPEG
     # start/end markers: the vector covers the layout, not image decoding.
     image_bytes = bytes([0xFF, 0xD8, 0xFF, 0xE0]) + bytes((i * 37 + 11) % 256 for i in range(692)) + bytes([0xFF, 0xD9])
@@ -224,6 +236,8 @@ def main():
          "expected": {"plaintext": bytes([0x01]) + "Olá, Bob!".encode()}},
         {"name": "JPEG image 160x120", "input": {"type": "image", "mime": 1, "width": 160, "height": 120, "data": image_bytes},
          "expected": {"plaintext": image_plain, "fragment_count": len(image_chunks), "fragments": image_chunks}},
+        voice_case("voice Codec 2 1200, 10 s", 5, 6, 250),
+        voice_case("voice Codec 2 700C, 2 s", 8, 4, 50),
     ])
 
 
