@@ -160,6 +160,7 @@ setup, flashing, troubleshooting and a serial test tool that exercises two board
 | [protocol/test-vectors/](protocol/test-vectors/README.md) | Cross-platform test vectors every implementation must pass |
 | [docs/SECURITY.md](docs/SECURITY.md) | Security model, what is and is not protected, known limitations |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Architecture decision log, with the reasons behind each choice |
+| [docs/MULTI-DEVICE.md](docs/MULTI-DEVICE.md) | Proposal: one identity on several devices, synced locally without the internet |
 | [docs/UPDATES.md](docs/UPDATES.md) | Releases, the app's automatic updates and how to publish a version |
 | [docs/design/THEMES.md](docs/design/THEMES.md) | Windows app themes, design tokens and screen states |
 | [apps/windows/README.md](apps/windows/README.md) | Windows app: stack, layout, building, data and profiles |

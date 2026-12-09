@@ -400,3 +400,28 @@ users. From now on:
   a paid developer account.
 - **Rejected:** Mac Catalyst or a single multiplatform target (the macOS app already exists and
   uses AppKit-only pieces), and a separate Swift port of the services (two copies that would drift).
+
+## D-027 · Multiple devices share one identity and sync only when near each other
+**Date:** 2026-12-09 · **Status:** proposed · design in [MULTI-DEVICE.md](MULTI-DEVICE.md)
+
+- **Problem.** A user with a phone, a laptop and a desktop wants one address and the same
+  conversations on all of them, without the internet. With a shared identity, two devices could
+  also pick the same `msg_id` and reuse a nonce (SECURITY.md left this "to be defined").
+- **Decision.** The identity key pair is **copied** to up to 8 linked devices. Each device owns a
+  `msg_id` range (top 3 bits = `device_index`). Devices link with a one-time QR secret and sync,
+  only when near each other, over the **same Wi-Fi network** or **ESP-NOW** between the LoRa
+  modules, using an append-only operation log merged with version vectors. On LoRa they never
+  transmit to each other: they only listen to a sibling's own packets (echo) and suppress
+  duplicate ACKs.
+- **Privacy first.** Discovery sends 32 random-looking bytes on a port that changes every 10
+  minutes; no mDNS, names or fixed identifiers. Sessions use ephemeral X25519 + a shared
+  `sync_key` (forward secrecy). ESP-NOW is off by default and uses a random MAC. Contacts cannot
+  tell how many devices a person has.
+- **Rejected:** a key pair per device (every message sent once per device on LoRa, and the device
+  count becomes visible); sync over LoRa (slow, shared airtime under Anatel limits, and a cleartext
+  `src = dst` header shows the user owns several devices); mDNS discovery (publishes a service and
+  host name on every network); any cloud or internet relay.
+- **Cost.** One lost device cannot be revoked on its own; after a theft the user needs a new
+  identity. The backup restore jump changes from 2³⁰ to 2²⁴ within the device's range.
+- **Next.** Formats move into PROTOCOL.md with test vectors as each part is implemented, in the
+  order listed in MULTI-DEVICE.md, starting with the `msg_id` ranges.
