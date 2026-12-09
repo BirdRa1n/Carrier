@@ -4,6 +4,10 @@
 # pre-release, which is what the beta apps follow. Every platform adds its assets to the same
 # release: Windows here; macOS and Android join this workflow when those apps exist. Device firmware
 # is published on the project website, not here.
+#
+# Release notes are written in English in docs/release-notes/<tag>.md (required). They become the
+# release description, followed by GitHub's generated list of changes, and are packed into the
+# update so the app can show them.
 name: Release
 
 on:
@@ -29,6 +33,16 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the release notes
+        run: |
+          notes="docs/release-notes/${GITHUB_REF_NAME}.md"
+          if [[ ! -s "$notes" ]]; then
+            echo "::error file=$notes::Missing release notes. Write them in English in $notes before tagging." >&2
+            exit 1
+          fi
+
       - id: version
         name: Read the version from the tag
         run: |
@@ -47,7 +61,8 @@ jobs:
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             echo "Release $GITHUB_REF_NAME already exists; assets will be merged into it."
           else
-            flags=(--repo "$GITHUB_REPOSITORY" --title "Carrier ${{ steps.version.outputs.version }}" --generate-notes --verify-tag)
+            flags=(--repo "$GITHUB_REPOSITORY" --title "Carrier ${{ steps.version.outputs.version }}"
+              --notes-file "docs/release-notes/${GITHUB_REF_NAME}.md" --generate-notes --verify-tag)
             [[ "${{ steps.version.outputs.prerelease }}" == "true" ]] && flags+=(--prerelease)
             gh release create "$GITHUB_REF_NAME" "${flags[@]}"
           fi
@@ -86,6 +101,7 @@ jobs:
         run: >
           ./apps/windows/build/pack.ps1 -Version ${{ needs.release.outputs.version }}
           -Arch ${{ matrix.arch }} -Output apps/windows/artifacts/releases
+          -ReleaseNotes docs/release-notes/${{ github.ref_name }}.md
 
       - name: Upload to the release
         run: >
