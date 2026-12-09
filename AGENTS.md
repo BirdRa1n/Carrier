@@ -20,7 +20,7 @@ Full context: `docs/ARCHITECTURE.md`. Why things are the way they are: `docs/DEC
 |---|---|---|
 | `protocol/` | Specification and test vectors | `PROTOCOL.md` |
 | `apps/windows/` | WinUI 3 / C# app | `apps/windows/README.md`, `docs/design/THEMES.md` |
-| `apps/apple/` | macOS app (SwiftUI); `CarrierCore` is meant to be shared with iOS | `apps/apple/README.md`, `docs/design/MACOS.md` |
+| `apps/apple/` | macOS and iOS apps (SwiftUI) over the shared `CarrierCore` and `Sources/CarrierShared` | `apps/apple/README.md`, `docs/design/MACOS.md`, `docs/design/IOS.md` |
 | `apps/android/` | Future native app | `protocol/PROTOCOL.md` |
 | `firmware/` | PlatformIO: `common/`, `esp32/`, `esp8266/` | `firmware/README.md`, `hardware/` |
 | `hardware/` | Wiring and pinouts | `WIRING.md`, `ESP32-WIRING.md` |
@@ -70,6 +70,7 @@ session. Do not commit or switch branches unless the user asks.
 | macOS | `swift build --package-path apps/apple` | `swift test --package-path apps/apple` |
 | macOS app bundle | `apps/apple/build/make-app.sh <x.y.z-beta.n>` (universal, ad hoc signed) | `open apps/apple/.build/Carrier.app --args --demo` |
 | macOS release | `apps/apple/build/pack.sh <x.y.z-beta.n>` (needs `vpk`; feed + DMG) | see `docs/UPDATES.md` |
+| iOS | `xcodebuild -project apps/apple/iOS/Carrier.xcodeproj -scheme "Carrier iOS" -destination 'generic/platform=iOS Simulator' build` | `swift test --package-path apps/apple` (shared core) |
 
 Update this table when new projects appear or the commands change.
 

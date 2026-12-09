@@ -366,3 +366,37 @@ users. From now on:
   no resampling code of our own.
 - **Rejected:** porting the codec to C# (large, and a second implementation that could drift), a
   prebuilt binary in the repository (not reproducible), and CMake (a third tool for one DLL).
+
+## D-026 · iOS app: SwiftUI on iOS 17+, Bluetooth only, services shared with macOS
+**Date:** 2026-12-09 · **Status:** accepted · design in [design/IOS.md](design/IOS.md)
+
+| Need | Solution |
+|---|---|
+| UI | SwiftUI: `TabView` with Conversas, Contatos, Dispositivo and Ajustes; `NavigationStack` per tab |
+| Minimum system | iOS 17 (iPhone XS / XR and later); iPad runs the same app |
+| Look | Liquid Glass (`glassEffect`) on iOS 26+; translucent materials on iOS 17–18 |
+| Link to the device | BLE only (CoreBluetooth, `bluetooth-central` background mode), so an ESP32 board |
+| Contacts | QR code shown and scanned (VisionKit `DataScannerViewController`), copy, paste and share |
+| Photos | `PhotosPicker`; same re-encoding as macOS (`ImageCodec`) |
+| Keys | Keychain, `AfterFirstUnlockThisDeviceOnly` (not in backups, not synced) |
+| Code layout | `apps/apple/iOS/Carrier.xcodeproj`, scheme `Carrier iOS`, linking `CarrierCore`, `CarrierVoice` and `CarrierTransport` from the local package |
+
+- **Shared services, separate views.** `AppModel`, storage, `ImageCodec`, voice recording and
+  playback, formatting and the voice bubble moved from `Sources/CarrierMac` to
+  `Sources/CarrierShared`. The macOS executable target compiles that folder through `sources:` in
+  `Package.swift`; the iOS project compiles it as a synchronized folder. Platform differences stay
+  behind `#if os(macOS)` / `#if os(iOS)`: USB serial, app activation, the audio session and the
+  icon badge. The views are written per platform, because the layouts differ (split view and
+  inspector on the Mac, tabs and sheets on the iPhone).
+- **Why not a library target with public API:** every type and method the views use would need
+  `public`, for no gain while there are two apps in one repository.
+- **No USB on iPhone.** iOS cannot open a USB serial adapter without MFi hardware, so ESP8266
+  boards are reached from Windows or macOS only. The "Dispositivo" tab says so.
+- **Background.** With `bluetooth-central` the system keeps the BLE link and wakes the app for
+  notifications from the device, so messages arrive and raise a local notification while the app is
+  in the background. Retransmission timers can run late while the app is suspended.
+- **Distribution:** for now the app is installed from Xcode with the developer's own Apple ID. No
+  in-app updater (D-020 is macOS and Windows only); TestFlight and the App Store come later and need
+  a paid developer account.
+- **Rejected:** Mac Catalyst or a single multiplatform target (the macOS app already exists and
+  uses AppKit-only pieces), and a separate Swift port of the services (two copies that would drift).

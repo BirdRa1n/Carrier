@@ -1,6 +1,7 @@
-# Carrier for macOS
+# Carrier for macOS and iOS
 
-The Carrier messaging app for macOS 14 Sonoma or later, on Apple silicon and Intel Macs.
+The Carrier messaging app for macOS 14 Sonoma or later, on Apple silicon and Intel Macs, and for
+iPhone and iPad on iOS 17 or later (see [iOS](#ios) below).
 
 > **Status (beta):** connects to the device over USB serial or Bluetooth LE and exchanges
 > end-to-end encrypted text, photos (JPEG, and HD AVIF over STREAM) and voice messages (Codec 2) with the Windows app. It
@@ -40,10 +41,14 @@ apps/apple/
 │   ├── CCodec2/            Codec 2 1.2.0 speech codec (LGPL-2.1), vendored by vendor.py
 │   ├── CarrierVoice/       Codec 2 encode/decode of voice content, WAV, waveform levels
 │   ├── CarrierTransport/   SerialPortLink + SerialPortCatalog (macOS), BleCentral + BleLink
-│   └── CarrierMac/         the app: Services (AppModel, storage, image codec) and Views
+│   ├── CarrierShared/      AppModel, storage, image codec, voice audio, formats: compiled into
+│   │                       both the macOS and the iOS app (D-026)
+│   └── CarrierMac/         the macOS app: Updater and Views
 ├── Tests/CarrierCoreTests/ vectors + simulated radio (loss, retransmission, STREAM)
 ├── Tests/CarrierVoiceTests/ Codec 2 frame sizes, round trip, limits
-└── build/                  Info.plist, AppIcon.icns (make-icon.swift), make-app.sh, pack.sh
+├── build/                  Info.plist, AppIcon.icns (make-icon.swift), make-app.sh, pack.sh
+└── iOS/                    Carrier.xcodeproj (scheme "Carrier iOS"), the iOS views, Info.plist,
+                            make-icon.swift
 ```
 
 `CarrierCore` is a port of the Windows `Carrier.Core`; keep the two in step.
@@ -95,3 +100,35 @@ needs `NSMicrophoneUsageDescription` in `Info.plist` and, because of the hardene
 
 To update Codec 2, extract the new upstream source and run
 `python3 Sources/CCodec2/vendor.py <codec2 source folder>`, then `swift test`.
+
+## iOS
+
+The iOS app is `iOS/Carrier.xcodeproj` (D-026, design in
+[docs/design/IOS.md](../../docs/design/IOS.md)). It links `CarrierCore`, `CarrierVoice` and
+`CarrierTransport` from this package and compiles `Sources/CarrierShared`, so it speaks the same
+protocol and keeps the same history format as the Mac. Differences from macOS:
+
+- **Bluetooth only.** An iPhone cannot open a USB serial adapter, so the device must be an ESP32
+  board. The app keeps the BLE link in the background (`bluetooth-central`) and notifies new
+  messages.
+- **Contacts by QR code:** the "Contatos" tab shows your code as a QR code and reads a contact's QR
+  code with the camera.
+- **No updater:** install new builds from Xcode (later TestFlight).
+
+### Installing on your iPhone
+
+1. Open `apps/apple/iOS/Carrier.xcodeproj` in Xcode and pick the **Carrier iOS** scheme.
+2. Select the **CarrierIOS** target › **Signing & Capabilities** and choose your team (a free
+   Apple ID works; add it in Xcode › Settings › Accounts). If Xcode says the bundle identifier
+   `app.carrier.ios` is unavailable, change it to something of your own, such as
+   `app.carrier.ios.<yourname>`.
+3. Connect the iPhone by cable (or on the same Wi-Fi after pairing), turn on **Developer Mode**
+   (Settings › Privacy & Security), select the phone as the destination and press **Run** (⌘R).
+4. The first time, trust the developer on the phone: Settings › General › VPN & Device
+   Management. With a free Apple ID the app must be reinstalled from Xcode every 7 days.
+
+From the command line, for a simulator build: `xcodebuild -project iOS/Carrier.xcodeproj -scheme
+"Carrier iOS" -destination 'generic/platform=iOS Simulator' build`. Launch with `--demo` (edit the
+scheme's arguments) for the sample data used in screenshots.
+
+To redraw the icon: `swift iOS/make-icon.swift`.

@@ -85,7 +85,8 @@ The full details are in the [architecture overview](docs/ARCHITECTURE.md) and th
 | Platform | Status |
 |---|---|
 | **Windows** 10 (19041+) and 11 | Available in beta — native WinUI 3 / C# app ([apps/windows](apps/windows/README.md)) |
-| **macOS** | Planned (native Swift / SwiftUI) |
+| **macOS** 14+ | Beta — native SwiftUI app, USB or Bluetooth ([apps/apple](apps/apple/README.md)) |
+| **iOS / iPadOS** 17+ | Beta — native SwiftUI app, Bluetooth only (ESP32), installed from Xcode ([apps/apple](apps/apple/README.md#ios)) |
 | **Android** | Planned (native Kotlin / Jetpack Compose) |
 
 Every app is native to its platform and implements the same [protocol](protocol/PROTOCOL.md). Shared
@@ -173,7 +174,7 @@ setup, flashing, troubleshooting and a serial test tool that exercises two board
 apps/
   windows/        WinUI 3 / C# app (available)
   android/        Kotlin / Jetpack Compose app (planned)
-  apple/          Swift / SwiftUI: macOS app (beta); shared core for iOS later
+  apple/          Swift / SwiftUI: macOS and iOS apps (beta)
 firmware/         ESP32 and ESP8266 firmware (PlatformIO + Arduino + RadioLib)
 protocol/         Protocol specification and test vectors
 hardware/         Wiring and pinouts
