@@ -3,6 +3,7 @@
     x:Class="Carrier.App.Views.SettingsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:services="using:Carrier.App.Services"
     xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
     xmlns:views="using:Carrier.App.Views">
 
@@ -158,12 +159,40 @@
                 <toolkit:SettingsCard.HeaderIcon>
                     <FontIcon Glyph="&#xE72E;" />
                 </toolkit:SettingsCard.HeaderIcon>
-                <Button
-                    Click="OnCreateIdentityClick"
-                    Content="Criar identidade"
-                    Style="{StaticResource AccentButtonStyle}"
-                    Visibility="{x:Bind views:BindHelpers.CollapsedWhen(Messaging.HasIdentity), Mode=OneWay}" />
+                <StackPanel
+                    Orientation="Horizontal"
+                    Spacing="8"
+                    Visibility="{x:Bind views:BindHelpers.CollapsedWhen(Messaging.HasIdentity), Mode=OneWay}">
+                    <Button Click="OnJoinLinkClick" Content="Usar código de vínculo" />
+                    <Button
+                        Click="OnCreateIdentityClick"
+                        Content="Criar identidade"
+                        Style="{StaticResource AccentButtonStyle}" />
+                </StackPanel>
             </toolkit:SettingsCard>
+
+            <toolkit:SettingsExpander
+                Description="{x:Bind Messaging.DevicesSummary, Mode=OneWay}"
+                Header="Dispositivos vinculados"
+                ItemsSource="{x:Bind Messaging.LinkedDevices}">
+                <toolkit:SettingsExpander.HeaderIcon>
+                    <FontIcon Glyph="&#xE8EA;" />
+                </toolkit:SettingsExpander.HeaderIcon>
+                <Button
+                    Click="OnOfferLinkClick"
+                    Content="Vincular novo dispositivo"
+                    IsEnabled="{x:Bind Messaging.HasIdentity, Mode=OneWay}"
+                    ToolTipService.ToolTip="Copia esta identidade, os contatos e as conversas para outro computador ou celular seu, pela mesma rede Wi-Fi." />
+                <toolkit:SettingsExpander.ItemTemplate>
+                    <DataTemplate x:DataType="services:LinkedDeviceEntry">
+                        <toolkit:SettingsCard Description="{x:Bind Detail}" Header="{x:Bind Name}">
+                            <toolkit:SettingsCard.HeaderIcon>
+                                <FontIcon Glyph="&#xE7F4;" />
+                            </toolkit:SettingsCard.HeaderIcon>
+                        </toolkit:SettingsCard>
+                    </DataTemplate>
+                </toolkit:SettingsExpander.ItemTemplate>
+            </toolkit:SettingsExpander>
 
             <TextBlock Style="{StaticResource CarrierSectionHeaderStyle}" Text="Sobre" />
 

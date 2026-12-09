@@ -108,6 +108,8 @@ public sealed partial class MessagingService : ObservableObject, IDisposable
                 AddEntry(record, PublicIdentity.FromBytes(Convert.FromHexString(record.PublicKeys)));
             }
         }
+
+        RefreshLinkedDevices();
     }
 
     public void CreateIdentity()
@@ -128,6 +130,7 @@ public sealed partial class MessagingService : ObservableObject, IDisposable
         }
 
         _ = AnnounceAddressAsync();
+        OnPropertyChanged(nameof(DevicesSummary));
     }
 
     /// <summary>Adds a contact from a contact code. Returns an error message, or <c>null</c> on success.</summary>

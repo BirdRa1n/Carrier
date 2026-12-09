@@ -143,8 +143,17 @@ accent colour.
 | **Aparência** (*Appearance*) | Visual theme (cards with a thumbnail: Fluent · Rádio · Mesh), Mode (Sistema/Claro/Escuro), Use the Windows accent colour (Fluent only), Show radio metrics on messages |
 | **Dispositivo** (*Device*) | **Conexão** (*Connection*): an expander whose header shows the connection status and a *Desconectar* (*Disconnect*) button; its items are **USB** (COM port list, refresh, *Conectar*) and **Bluetooth** (Carrier devices nearby with their signal, *Conectar*; the description says when Bluetooth is off or missing). Then radio parameters (frequency, SF, BW, power, with the warning "todos os nós precisam usar a mesma configuração" — *all nodes must use the same configuration*), relay on/off, airtime limit |
 | **Notificações** (*Notifications*) | *Mostrar notificações* (*Show notifications*) and *Continuar na bandeja* (*Keep in the tray*: closing the window keeps Carrier running in the notification area), both on by default |
-| **Conta e segurança** (*Account and security*) | My ID and QR code, export an identity backup, delete the identity |
+| **Conta e segurança** (*Account and security*) | **Minha identidade** (*My identity*): without an identity, *Usar código de vínculo* (*Use link code*) and the accent *Criar identidade*. **Dispositivos vinculados** (*Linked devices*): an expander whose description names this device and its number ("nº 1 de 8"), with *Vincular novo dispositivo* (*Link new device*) and one card per linked device (name, number, date). Later: export an identity backup, delete the identity |
 | **Sobre** (*About*) | App, firmware and protocol versions, with a **Novidades** (*What's new*) link; **Atualizações** (*Updates*): status line, *Procurar atualizações* or *Reiniciar e atualizar*, the *Atualizar automaticamente* switch and the channel (Beta) |
+
+**Linking dialogs.** *Vincular novo dispositivo* (*Link new device*) shows the 26-character code
+in four-character groups (monospaced, 24 px, selectable but with no copy button, so it never
+reaches the clipboard), a progress ring with the countdown ("O código vale por mais 4:59" — *the
+code is valid for another 4:59*) and a caption warning that whoever has the code gets the identity.
+When the other device links, the code disappears and the dialog names the new device. *Usar código
+de vínculo* (*Use link code*) has a monospaced code field, *Vincular* (*Link*, primary) and a
+status line with a progress ring. Both use standard ContentDialog styles and theme text, so they
+follow light, dark and high contrast.
 
 When an update has been downloaded, an `InfoBar` (Informational) opens under the title bar:
 **Atualização pronta** (*Update ready*), "A versão 0.2.0-beta.2 do Carrier foi baixada…", with an

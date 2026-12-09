@@ -441,3 +441,30 @@ users. From now on:
   throwing when the range is exhausted; the macOS one stops with a fatal error, as it already did
   when the counter could not be persisted.
 - **Contacts need no change:** receivers use `msg_id` only in the nonce and in deduplication.
+
+## D-029 · Device linking over the local network
+**Date:** 2026-12-09 · **Status:** accepted · step 3 of D-027 · format in [PROTOCOL.md §7](../protocol/PROTOCOL.md#7-device-linking-app--app-local-network)
+
+- **What.** A device with the identity shows a one-time code (16 random bytes, 26 base32
+  characters, 5 minutes); the new device, which has no identity, takes the code and receives the
+  identity, `sync_key`, a free `device_index`, the linked devices, the contacts, the history and
+  the media. Vector `link`.
+- **Network.** The device with the identity listens for TCP and broadcasts 32 random-looking UDP
+  bytes every 2 s, both on a port derived from the code; the new device connects to the source of
+  the first valid datagram. No mDNS, names or fixed ports, and nothing reaches LoRa or the
+  internet.
+- **Session.** Ephemeral X25519, HKDF-SHA256 salted with the code, ChaCha20-Poly1305 frames with
+  counter nonces (the shape of Noise `NNpsk0`). Only primitives already in SECURITY.md, checked
+  against vectors made with Python's `cryptography`. libsodium's `secretstream`, which the D-027
+  proposal named, was dropped: it has no independent implementation for the vectors and is not
+  needed for a single ordered TCP stream. A connection without the code is dropped silently and
+  does not use up the code.
+- **Device index.** Taken before the keys leave, so a failed link never lets an index be given
+  twice; the device then shows as "Dispositivo sem nome" (*Unnamed device*).
+- **Windows.** `Carrier.Core.Linking` (protocol, testable over the loopback network) and
+  `MessagingService.Linking` (snapshot, storage); `devices.json` keeps the sync key with DPAPI and
+  the linked devices. UI in **Configurações → Conta e segurança**. Windows asks once to allow
+  Carrier on private networks. The macOS and iOS apps do not link yet.
+- **Rejected:** a QR code on Windows (most PCs have no camera; the 26 characters are typed), the
+  code in the clipboard (clipboard history would keep it), and keeping the history out of the link
+  until the operation log exists (an empty new device is not useful).

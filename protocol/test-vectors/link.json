@@ -1,0 +1,86 @@
+{
+  "spec": "PROTOCOL.md §7",
+  "protocol_version": 0,
+  "generator": "tools/generate_link_vectors.py (Python cryptography, hashlib BLAKE2b)",
+  "cases": [
+    {
+      "name": "link code",
+      "input": {
+        "link_secret": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf"
+      },
+      "expected": {
+        "code": "carrier-link:v0:UCQ2FI5EUWTKPKFJVKV2ZLNOV4"
+      }
+    },
+    {
+      "name": "discovery",
+      "input": {
+        "link_secret": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+        "nonce": "000102030405060708090a0b0c0d0e0f"
+      },
+      "expected": {
+        "disc_key": "a1f4a5213f6cabd7cc788eb82024583b642e45bdf0bf215cf6bff6357e9dd728",
+        "port": 55826,
+        "announcement": "000102030405060708090a0b0c0d0e0fd3b98603ac5abdcb973684aa235ffc61"
+      }
+    },
+    {
+      "name": "session keys",
+      "input": {
+        "link_secret": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+        "e_i_private": "1111111111111111111111111111111111111111111111111111111111111111",
+        "e_r_private": "2222222222222222222222222222222222222222222222222222222222222222"
+      },
+      "expected": {
+        "e_i": "7b4e909bbe7ffe44c465a220037d608ee35897d31ef972f07f74892cb0f73f13",
+        "e_r": "0faa684ed28867b97f4a6a2dee5df8ce974e76b7018e3f22a1c4cf2678570f20",
+        "k_i2r": "4372abb9f9748a86dbb633feb9f5e43d86875c6fa73f20a6692c82c6e7dba06a",
+        "k_r2i": "af66fdfdec312d2d0a7d468e01f66c530d54e44c20c0d008b43dce6562015c8a"
+      }
+    },
+    {
+      "name": "HELLO from the new device",
+      "input": {
+        "key": "4372abb9f9748a86dbb633feb9f5e43d86875c6fa73f20a6692c82c6e7dba06a",
+        "n": 0,
+        "plaintext": "010000084e6f7465626f6f6b"
+      },
+      "expected": {
+        "frame": "0000001c9ea372fb3409f5a0b5715e1cf7d8c82bec6894186eb6d88ba70813b1"
+      }
+    },
+    {
+      "name": "HELLO from the linked device",
+      "input": {
+        "key": "af66fdfdec312d2d0a7d468e01f66c530d54e44c20c0d008b43dce6562015c8a",
+        "n": 0,
+        "plaintext": "01000111504320646f20657363726974c3b372696f"
+      },
+      "expected": {
+        "frame": "000000256a7fdd5b0ac0e0318776b5da66da48f6cf13ab830b70f3ad6d8044227b3cc64efcdb518eff"
+      }
+    },
+    {
+      "name": "IDENTITY",
+      "input": {
+        "key": "af66fdfdec312d2d0a7d468e01f66c530d54e44c20c0d008b43dce6562015c8a",
+        "n": 1,
+        "plaintext": "02000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f01"
+      },
+      "expected": {
+        "frame": "000000729dd7b73f46527fbf4b9eb188e0cb0002bc22a03f445dd7865f3d4b94fba04058664f2a582072972de27f15ff229d48d4af3e2e7e049fcc2ce399ce35c984eaabcab3775f27a71a193f830cb746808ee21578ffb825bed467dba66a1192d5158e7f91e617b1ac1059b964d4d1ae77dc2053f0"
+      }
+    },
+    {
+      "name": "DONE as the 300th frame",
+      "input": {
+        "key": "af66fdfdec312d2d0a7d468e01f66c530d54e44c20c0d008b43dce6562015c8a",
+        "n": 299,
+        "plaintext": "05"
+      },
+      "expected": {
+        "frame": "00000011eb72df0b86bbb5983adb1fdc0568d735bc"
+      }
+    }
+  ]
+}

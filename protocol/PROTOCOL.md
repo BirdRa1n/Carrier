@@ -403,6 +403,109 @@ no reply. A preview that is already displayed remains valid even if the HD layer
 - The BEACON is not signed in v0 and reveals who is present in the area.
 - The frequency and power allowed by Anatel in the 433 MHz band are still to be confirmed.
 
+## 7. Device linking (app ⇄ app, local network)
+
+One identity can run on up to 8 devices (D-027, [docs/MULTI-DEVICE.md](../docs/MULTI-DEVICE.md)).
+Linking copies the identity from a device that has it (the **linked device**) to one that does not
+(the **new device**), over the local network, while both are near each other. Nothing goes over
+LoRa or the internet. This section does not touch the radio formats of §3–§5.
+
+### 7.1 Link code
+
+- The linked device creates a random 16-byte `link_secret`, valid for **5 minutes** and **one** successful
+  link, and shows it as a QR code and as the text `carrier-link:v0:<base32(link_secret)>`
+  (RFC 4648, uppercase, no padding: 26 characters). Readers accept lowercase and ignore spaces,
+  dashes and line breaks, so the app may show the 26 characters in groups.
+- The code carries **no** address, name, IP or key. Whoever knows it can take the identity, so the
+  app shows it only on request and hides it when linking ends.
+
+### 7.2 Discovery (UDP)
+
+Values derived from `link_secret` with keyed BLAKE2b (`crypto_generichash`, key = `link_secret`):
+
+- `disc_key = BLAKE2b(key, "carrier/v0/link-disc", out = 32)`
+- `port = 49152 + (u16 BE of the first 2 bytes of BLAKE2b(key, "carrier/v0/link-port", out = 32)) mod 16384`
+
+The linked device listens for TCP on `port` and, every 2 s while the code is valid, broadcasts a
+32-byte UDP datagram to `port` on each local IPv4 network (limited and directed broadcast):
+
+`announcement = nonce (16 random bytes) || BLAKE2b(key = disc_key, nonce, out = 16)`
+
+The new device listens on UDP `port`, ignores every datagram whose tag does not match, and opens a
+TCP connection to the source address of the first valid one, on `port`. The datagram has no
+version, type or name: to anyone without the code it is 32 random bytes.
+
+### 7.3 Session
+
+The new device is the initiator, the linked device the responder.
+
+1. Each side creates an ephemeral X25519 key pair. The initiator sends its 32-byte public key
+   `e_i`; the responder replies with `e_r`.
+2. `ikm = X25519(my_ephemeral_private, their_ephemeral_public)`; an all-zero result closes the
+   connection.
+3. `k_i2r || k_r2i = HKDF-SHA256(ikm, salt = link_secret, info = "carrier/v0/session" || e_i || e_r, L = 64)`.
+4. Every message is a **frame**: `length u32 BE || ChaCha20-Poly1305(key, nonce, aad = length, plaintext)`,
+   where `length` is the size of the ciphertext with its 16-byte tag, `key` is the key of the
+   sender's direction and `nonce = 0x00000000 || n u64 BE`, with `n` counting the frames sent in
+   that direction from 0. A plaintext is at most 4 MiB.
+5. A frame that fails to decrypt, an unexpected message or 30 s without a frame closes the
+   connection **silently**. A connection without the code learns nothing and sees no error text.
+   The linked device keeps listening after a failed connection, until the code expires or one link
+   succeeds.
+
+Only someone who knows `link_secret` derives the keys, so the session authenticates both sides;
+the ephemeral keys keep a recorded session unreadable even if the code leaks later.
+
+### 7.4 Messages
+
+Plaintext = `type u8 || body`. Strings are `u8 length || UTF-8`.
+
+| Type | Name | Direction | Body |
+|---|---|---|---|
+| `0x01` | HELLO | both, first | `version u8` (0), `role u8` (0 = new device, 1 = linked device), `name` (≤ 64 bytes, e.g. "PC do escritório") |
+| `0x02` | IDENTITY | linked → new | `ed25519_seed` (32), `x25519_private` (32), `sync_key` (32), `device_index u8` |
+| `0x03` | SNAPSHOT | linked → new | UTF-8 JSON (§7.5) |
+| `0x04` | MEDIA | linked → new | `name` (the file name used in SNAPSHOT), then the file's bytes |
+| `0x05` | DONE | linked → new | — |
+| `0x06` | LINKED | new → linked | — |
+| `0x07` | REFUSED | both | `reason u8`: 1 = the new device already has an identity, 2 = no free `device_index`, 3 = wrong role or version |
+
+Order: both send HELLO; the linked device sends IDENTITY, SNAPSHOT, every MEDIA and DONE; the new
+device stores the identity and everything else, then sends LINKED; both close.
+
+- The linked device picks the lowest `device_index` that it has not used itself and has not given
+  to another device, and marks it as taken **before** it sends IDENTITY, so an index is never given
+  twice (§5.4), even if the link then fails.
+- `sync_key` is the 32-byte key the linked devices will use to find and authenticate each other
+  for syncing ([docs/MULTI-DEVICE.md](../docs/MULTI-DEVICE.md)). The first device to link creates it.
+- The new device starts its `msg_id` counter at `device_index << 29 | 1`.
+- The new device discards a MEDIA file that SNAPSHOT does not name, and stores every file under a
+  new random name, never the sender's (as for received photos).
+- The device names travel only inside the session and are shown only on the user's own devices.
+
+### 7.5 SNAPSHOT
+
+```json
+{
+  "devices": [{ "index": 0, "name": "PC do escritório" }],
+  "contacts": [{ "name": "Ana", "keys": "<hex of ed25519_pub || x25519_pub>", "verified": true, "added": 1765300000000 }],
+  "messages": [{
+    "contact": 305419896, "outgoing": true, "time": 1765300000000, "msg_id": 17,
+    "status": "delivered", "text": "Oi",
+    "image": { "file": "a1b2.jpg", "width": 320, "height": 240, "bytes": 2900 },
+    "voice": { "file": "c3d4.c2", "ms": 7000 }
+  }]
+}
+```
+
+- `devices` lists every linked device the sender knows, itself included, with the index each one
+  uses. The new device adds itself.
+- `time` and `added` are Unix milliseconds; `contact` is the contact's address (§5.1).
+- `status` is `received`, `delivered`, `not_confirmed` or `failed`. A message still being sent is
+  written as `not_confirmed`, because only the sending device can finish it.
+- `image` and `voice` are present only for those messages; `text` may be empty. Readers ignore
+  unknown fields.
+
 ## History
 
 | Version | Date | Change |
@@ -418,3 +521,4 @@ no reply. A preview that is already displayed remains valid even if the HD layer
 | v0-draft | 2026-12-09 | §5.5: voice content (`content_type = 0x05`), Codec 2 in modes 1200 and 700C, 30 s limit. Vector `content` |
 | v0-draft | 2026-12-09 | §5.7: STREAM bursts of at most 16 packets with a listen window between them, and nodes hold their transmissions until a burst they hear ends, so messages and ACKs get through while a photo is sent. No change to the packet format |
 | v0-draft | 2026-12-09 | §5.4: `msg_id` ranges per device (top 3 bits = `device_index`), counter limits and a backup restore jump of 2²⁴ inside the range (D-027). §4.1: `msg_id` is no longer described as increasing per `src`. Vector `msg-id` |
+| v0-draft | 2026-12-09 | §7: device linking over the local network: link code, UDP discovery, an encrypted session (ephemeral X25519 + HKDF + ChaCha20-Poly1305) and the messages that copy the identity, contacts and history (D-029). Vector `link` |

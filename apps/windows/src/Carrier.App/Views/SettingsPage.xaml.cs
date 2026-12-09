@@ -31,6 +31,10 @@ public sealed partial class SettingsPage : Page
 
     private void OnCreateIdentityClick(object sender, RoutedEventArgs e) => Messaging.CreateIdentity();
 
+    private async void OnOfferLinkClick(object sender, RoutedEventArgs e) => await LinkDialogs.ShowOfferAsync(XamlRoot, Messaging);
+
+    private async void OnJoinLinkClick(object sender, RoutedEventArgs e) => await LinkDialogs.ShowJoinAsync(XamlRoot, Messaging);
+
     private async void OnRelayToggled(object sender, RoutedEventArgs e)
     {
         if (sender is ToggleSwitch toggle && toggle.IsEnabled)

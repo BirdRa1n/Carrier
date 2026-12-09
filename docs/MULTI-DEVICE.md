@@ -1,7 +1,8 @@
 # Multiple devices, one identity (proposal)
 
-> **Status:** proposed (D-027). The `msg_id` ranges are implemented (D-028, PROTOCOL.md §5.4,
-> vector `msg-id`). The rest is not: as each part is implemented, its wire formats move into
+> **Status:** proposed (D-027). Implemented so far: the `msg_id` ranges (D-028, PROTOCOL.md §5.4,
+> vector `msg-id`) and device linking on Windows (D-029, PROTOCOL.md §7, vector `link`). The rest
+> is not: as each part is implemented, its wire formats move into
 > [`protocol/PROTOCOL.md`](../protocol/PROTOCOL.md) together with test vectors and a protocol
 > history entry (golden rule 1).
 
@@ -18,12 +19,12 @@ tell a stranger that a Carrier user is present, who they are, or how many device
 | Identity | **Shared.** The same Ed25519 + X25519 key pair on every linked device |
 | Devices per identity | At most **8**, each with a fixed `device_index` (0–7) |
 | `msg_id` | Top 3 bits = `device_index`, low 29 bits = the device's own counter |
-| Linking | One QR code (or text code) with a one-time secret; the identity travels over the local link |
+| Linking | A one-time code (text or QR) with a 16-byte secret; the identity travels over the local network (implemented on Windows, D-029) |
 | Sync transport 1 | **Same Wi-Fi network** (a router or a phone hotspot, no internet needed) |
 | Sync transport 2 | **ESP-NOW** between the two LoRa modules, off the LoRa channel, off by default |
 | LoRa | **No active sync.** Only passive listening to a sibling's own transmissions ("echo") |
 | Discovery | Opaque, rotating, random-looking announcements. No mDNS, no names, no fixed port |
-| Session | Ephemeral X25519 + a shared `sync_key`, libsodium `secretstream` (forward secrecy) |
+| Session | Ephemeral X25519 + HKDF salted with the shared secret, ChaCha20-Poly1305 frames (forward secrecy) |
 | Data model | An append-only operation log per device, merged with version vectors |
 
 ## Why one shared identity
@@ -76,19 +77,24 @@ and never leave the sync session.
 
 ## Linking a device
 
-1. On a linked device, **Dispositivos → Vincular dispositivo** (*Devices → Link device*) shows a QR
-   code and the same value as text: `carrier-link:v0:<base32(link_secret)>`, with a fresh random
-   32-byte `link_secret`, valid for 5 minutes and for one use. The QR carries **no** address, IP,
-   name or public key.
-2. The new device scans the code (or the user types it). Either side may show the code, because a
-   laptop often has no camera; the user chooses in the UI which device gives the identity.
-3. Both devices discover each other and open a session exactly as for a sync (below), using
-   `link_secret` in place of `sync_key`.
-4. The giving device sends the identity, `sync_key`, a free `device_index`, the sibling list and
-   then a full sync. The new device writes the identity to secure storage before acknowledging.
+Implemented on Windows (D-029); the exact format is [PROTOCOL.md §7](../protocol/PROTOCOL.md).
+
+1. On the device that has the identity, **Configurações → Conta e segurança → Dispositivos
+   vinculados → Vincular novo dispositivo** (*Settings → Account and security → Linked devices →
+   Link new device*) shows a one-time code: a random 16-byte `link_secret` as 26 base32
+   characters, valid for 5 minutes and one successful link. It carries **no** address, IP, name
+   or public key. A phone may also show it as a QR code.
+2. On the new device, which has no identity yet, **Usar código de vínculo** (*Use link code*)
+   takes the code, typed or scanned.
+3. The device with the identity announces itself on the local network with 32 random-looking
+   bytes derived from the code; the new device finds it and opens an encrypted session keyed by
+   the code (ephemeral X25519 + HKDF + ChaCha20-Poly1305).
+4. The device with the identity marks a free `device_index` as taken, then sends the identity,
+   `sync_key`, that index, the list of linked devices, the contacts, the history and the media.
+   The new device stores everything (the keys in protected storage) before it confirms.
 5. Both devices discard `link_secret`.
 
-Since only someone who saw the QR code knows `link_secret`, there is nothing more to compare.
+Since only someone who saw the code knows `link_secret`, there is nothing more to compare.
 
 ## Discovery
 
@@ -117,19 +123,19 @@ would mark the computer as a Carrier user on every network it joins.
 
 ## Session
 
-Built only from primitives already in [SECURITY.md](SECURITY.md) and libsodium; it follows the shape
-of the Noise `NNpsk0` pattern. It must go through review and get test vectors before it is
-implemented.
+The sync session reuses the linking session of [PROTOCOL.md §7.3](../protocol/PROTOCOL.md), keyed by
+`sync_key` instead of `link_secret`:
 
 1. Each side generates an ephemeral X25519 key pair and sends its 32-byte public key.
 2. `ikm = X25519(my_eph_priv, their_eph_pub)`;
-   `k_i2r ‖ k_r2i = HKDF-SHA256(ikm, salt = sync_key, info = "carrier/v0/sync" || eph_init || eph_resp, L = 64)`.
-3. Each direction is a `crypto_secretstream_xchacha20poly1305` stream with its key. The first
-   message in each direction is `version u8 || device_index u8`. If it fails to decrypt, the peer
-   does not know `sync_key`: close the connection silently, with no error message.
+   `k_i2r ‖ k_r2i = HKDF-SHA256(ikm, salt = sync_key, info = "carrier/v0/session" || e_i || e_r, L = 64)`.
+3. Frames are `length u32 BE || ChaCha20-Poly1305(key, 0⁴ || n u64 BE, aad = length, plaintext)`.
+   If the first frame fails to decrypt, the peer does not know `sync_key`: close the connection
+   silently, with no error message.
 
 Without `sync_key` a stranger learns nothing; because the keys are ephemeral, a `sync_key` stolen
-later does not decrypt a recorded session.
+later does not decrypt a recorded session. The messages of a sync session are still to be
+specified.
 
 ## What is synced
 
@@ -215,6 +221,7 @@ the identity.
 1. ~~`msg_id` ranges, migration and the new backup jump (protocol + vectors + both apps).~~ Done
    (D-028).
 2. Operation log storage, history encrypted at rest.
-3. Linking, discovery and sync over Wi-Fi (protocol section, vectors, apps, UI for "Dispositivos").
+3. ~~Linking over Wi-Fi~~ (D-029; Windows done, macOS and iOS next). Then discovery and sync
+   over Wi-Fi between linked devices.
 4. Echo and ACK suppression (firmware + §4.3/§5.6).
 5. ESP-NOW transport (firmware + host link commands).

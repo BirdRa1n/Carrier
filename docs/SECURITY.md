@@ -29,6 +29,14 @@ A summary of the Carrier v0 security model. The exact format is in
 - **Direct conversation key:** X25519 + HKDF, derived locally. It is never transmitted.
 - **Group key:** random, distributed through an encrypted direct message.
 - **The LoRa device never receives any key.**
+- **Linking another device (D-029):** the private keys leave the app only inside a link session
+  ([PROTOCOL.md §7](../protocol/PROTOCOL.md)), over the local network, to a device that typed or
+  scanned the one-time code shown on screen (16 random bytes, 5 minutes). The session is encrypted
+  with keys derived from the code and ephemeral X25519, so someone on the same Wi-Fi without the
+  code sees only random bytes. **Anyone who sees the code can take the identity:** show it only to
+  your own device. A linked device cannot be revoked on its own (see
+  [MULTI-DEVICE.md](MULTI-DEVICE.md)). On Windows the shared `sync_key` is kept in `devices.json`,
+  protected with DPAPI like the identity.
 
 ## Verification
 
@@ -65,8 +73,8 @@ that never repeats**. Reusing a nonce with the same key breaks ChaCha20-Poly1305
   sending instead of reusing an id;
 - when restoring a backup, the counter jumps ahead by 2²⁴ inside the same range;
 - a second device of the same identity gets its own device index when it is linked
-  ([MULTI-DEVICE.md](MULTI-DEVICE.md), D-027). Linking is not implemented yet, so **do not copy an
-  identity to a second device by hand**: it would use the same range and reuse nonces.
+  ([MULTI-DEVICE.md](MULTI-DEVICE.md), D-029). **Never copy an identity to a second device by
+  hand**: it would use the same range and reuse nonces. Use **Vincular novo dispositivo**.
 
 ## Known limitations of v0
 
