@@ -97,7 +97,9 @@ Android builds will add their own files to the same release (for macOS, a Velopa
 
 1. Make sure `main` builds and the tests pass. The version comes from the tag, so no file needs a
    version bump.
-2. Tag and push:
+2. Write the release notes **in English** in `docs/release-notes/<tag>.md` (see
+   [the template](release-notes/README.md)) and commit them. The workflow fails without them.
+3. Tag and push:
 
    ```powershell
    git tag v0.2.0-beta.1
@@ -107,13 +109,13 @@ Android builds will add their own files to the same release (for macOS, a Velopa
    git push origin v0.2.0-beta.1
    ```
 
-3. The [Release workflow](../.github/workflows/release.yml) then:
+4. The [Release workflow](../.github/workflows/release.yml) then:
    - creates the GitHub release (a pre-release when the tag has a suffix such as `-beta.1`), with
-     generated notes;
+     your notes followed by GitHub's generated list of changes;
    - for each of `x64` and `arm64`: runs the tests, downloads the previous release so it can build a
      delta, runs [`apps/windows/build/pack.ps1`](../apps/windows/build/pack.ps1) and uploads the
      result with `vpk upload github --merge`.
-4. Edit the release notes on GitHub if needed. The app's **Novidades** (*What's new*) link opens
+5. Edit the release notes on GitHub if needed (in English). The app's **Novidades** (*What's new*) link opens
    the release page of the installed or available version.
 
 Version numbers follow [SemVer 2](https://semver.org): `MAJOR.MINOR.PATCH[-beta.N]`. Never reuse or
