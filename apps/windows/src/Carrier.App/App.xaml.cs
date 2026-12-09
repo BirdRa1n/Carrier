@@ -12,6 +12,7 @@ public partial class App : Application
     public App()
     {
         InitializeComponent();
+        UnhandledException += (_, e) => CrashLog.Write(e.Exception);
     }
 
     // Static initializers run in declaration order: dependencies come first.

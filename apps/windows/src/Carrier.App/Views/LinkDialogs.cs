@@ -45,7 +45,7 @@ internal static class LinkDialogs
             {
                 Paragraph("No outro dispositivo, abra Configurações → Conta e segurança, escolha “Usar código de vínculo” e digite este código. Os dois precisam estar na mesma rede Wi-Fi: o roteador de casa ou o hotspot do celular, sem precisar de internet."),
                 code,
-                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { ring, status } },
+                StatusRow(ring, status),
                 warning,
             },
         };
@@ -130,7 +130,7 @@ internal static class LinkDialogs
             {
                 Paragraph("Este dispositivo recebe a identidade, os contatos e as conversas de outro dispositivo seu. No outro, abra Configurações → Conta e segurança → Vincular novo dispositivo para ver o código. Os dois precisam estar na mesma rede Wi-Fi."),
                 input,
-                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { ring, status } },
+                StatusRow(ring, status),
             },
         };
 
@@ -199,6 +199,19 @@ internal static class LinkDialogs
     }
 
     private static TextBlock Paragraph(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap };
+
+    /// <summary>A progress ring beside a status line that wraps (a horizontal StackPanel would not let it wrap).</summary>
+    private static Grid StatusRow(ProgressRing ring, TextBlock status)
+    {
+        var row = new Grid { ColumnSpacing = 8 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        ring.VerticalAlignment = VerticalAlignment.Top;
+        Grid.SetColumn(status, 1);
+        row.Children.Add(ring);
+        row.Children.Add(status);
+        return row;
+    }
 
     private static string Describe(Exception ex) => ex switch
     {

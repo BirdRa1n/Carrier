@@ -166,6 +166,7 @@ Everything lives in `%LOCALAPPDATA%\Carrier\`:
 | `msgid.txt` | Next `msg_id` to use, inside this device's range (PROTOCOL.md §5.4), reserved in blocks of 64 before use |
 | `chats.json` | Contacts and message history |
 | `devices.json` | Other devices of this identity and the sync key (DPAPI), see PROTOCOL.md §7 |
+| `crash.log` | Unhandled exceptions (type, message, stack) when the app crashes; no app data. Cleared past 256 KiB |
 | `media\` | Sent and received photos (JPEG; HD photos arrive as AVIF and are converted for display), with random names |
 
 With `--profile <name>`, the app uses `%LOCALAPPDATA%\Carrier\profiles\<name>\` and shows the name
