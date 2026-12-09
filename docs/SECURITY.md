@@ -23,6 +23,8 @@ A summary of the Carrier v0 security model. The exact format is in
   - Windows: protected with DPAPI (user scope, with its own entropy) in the profile's
     `identity.json` file;
   - Android: Android Keystore (to wrap the key);
+  - macOS: login Keychain, as a generic password available only on this device
+    (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`);
   - iOS: Keychain.
 - **Direct conversation key:** X25519 + HKDF, derived locally. It is never transmitted.
 - **Group key:** random, distributed through an encrypted direct message.

@@ -1,0 +1,62 @@
+# macOS app design
+
+The proposals live on the design canvas
+[Carrier — Propostas de design (macOS)](https://claude.ai/artifact/3nbiccgBKX1SVDA6A5AvwR)
+(*design proposals*). Each artboard has two tweaks: **Estilo** (*Style*: Liquid Glass on macOS 26+
+or Classic on macOS 14–15) and **Modo escuro** (*Dark mode*).
+
+| Artboard | Status |
+|---|---|
+| **A · Nativo Liquid Glass** (*native, three columns*) | **Chosen** (D-019) |
+| **B · Rádio** (inspector always open, dense metrics) | Not chosen |
+| **Extra · Barra de menus** (*menu bar*) | **Chosen**, together with A |
+| **Extra · Ajustes › Dispositivo** (*Settings › Device*: USB or Bluetooth) | Implemented |
+
+> UI text is in Brazilian Portuguese. Strings quoted below are shown exactly as they appear in the
+> app, followed by an English gloss in *italics* where it helps.
+
+## Rules
+
+1. **Native look, no theme switcher.** The app follows the system's light/dark mode, accent colour
+   and Increase Contrast setting. D-003 (themes only on Windows) still applies.
+2. **Liquid Glass on macOS 26+.** Floating controls (composer, device card, banners, menu bar tiles)
+   use `glassEffect`; prominent buttons use `.glassProminent`. On macOS 14–15 the same views use
+   `.regularMaterial` with a hairline border and `.borderedProminent`. The helpers are
+   `carrierGlass(in:)` and `carrierProminentButton()` in `Views/Components.swift`.
+3. **System colours only.** Status colours are `systemGreen` (success), `systemOrange` (warning)
+   and `systemRed` (danger); sent bubbles use the accent colour. No hard-coded hex values, so every
+   screen works in light, dark and high contrast.
+4. **Same captions and states as Windows.** Bubble captions, empty screens and the key
+   verification dialog follow [THEMES.md](THEMES.md) ("Conversations screen states", "Photos").
+
+## Main window (proposal A)
+
+| Column | Contents |
+|---|---|
+| Sidebar | Search, "Conversas" (*Conversations*) with avatar, last message, time and an unread dot; at the bottom, the **device card** (status dot, "Carrier-ESP32", link · frequency · SF · neighbours, airtime bar). Clicking the card opens Settings |
+| Conversation | Title = contact name; subtitle "Criptografado de ponta a ponta" (*End-to-end encrypted*) or "Chave não verificada" (*Key not verified*). Toolbar: verify key (shield), send photo, "Detalhes". Glass composer with a byte counter: `42/224 B` for one packet, `529 B · 3 pacotes` (*packets*) in orange when it needs more |
+| "Detalhes" inspector | **Caminho** (*Path*: hops, RSSI, SNR of the last received message), **Segurança** (*Security*: address, safety number on two lines, verification), **Rede** (*Network*: radio summary, neighbours with signal, airtime). Closed by default; the toggle is remembered |
+
+Without a device, a glass banner "Nenhum dispositivo conectado" (*No device connected*) with a
+"Conectar…" (*Connect…*) button sits at the top of the conversation.
+
+## Menu bar extra
+
+An antenna icon (filled when there are unread messages) opens a glass panel: device status and a
+relay switch, three tiles ("Melhor sinal" — *Best signal*, "Tempo de ar" — *Airtime*, "Vizinhos" —
+*Neighbours*), the three most recent messages, a quick reply to whoever wrote last, and
+"Abrir Carrier" / "Ajustes…" / "Sair" (*Open Carrier / Settings… / Quit*). Closing the main window
+keeps the app and the radio link running. Notifications carry a "Responder" (*Reply*) action.
+
+## Settings
+
+Tabs **Dispositivo** (*Device*), **Conta** (*Account*) and **Sobre** (*About*):
+
+- **Dispositivo:** USB/Bluetooth segmented control; USB lists `/dev/cu.*` ports (CH340, CP210x,
+  FTDI first) with "Feche o monitor serial…" (*Close the serial monitor…*); Bluetooth scans for the
+  Carrier GATT service and notes "Apenas placas ESP32 têm Bluetooth" (*Only ESP32 boards have
+  Bluetooth*). Radio parameters with "Aplicar no dispositivo" (*Apply to device*) and the warning
+  "Todos os nós precisam usar a mesma configuração." Relay switch and the fixed airtime limit.
+- **Conta:** address, contact code with "Copiar" (*Copy*) and a QR code; delete identity.
+- **Sobre:** app, firmware and protocol versions, processor (Apple silicon or Intel) and visual
+  style (Liquid Glass or Classic).

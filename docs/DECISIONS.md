@@ -229,3 +229,31 @@ users. From now on:
     restart logic ourselves.
   - Updating the firmware from the app: the device has no update path over the host link yet;
     this can be revisited with its own decision.
+
+## D-019 · macOS app: SwiftUI, universal binary, macOS 14+, Liquid Glass on macOS 26+
+**Date:** 2026-12-08 · **Status:** accepted · design in [design/MACOS.md](design/MACOS.md)
+
+| Need | Solution |
+|---|---|
+| UI | SwiftUI (`NavigationSplitView`, `.inspector`, `MenuBarExtra`, `Settings` scene) |
+| Processors | One universal binary (`arm64` + `x86_64`) |
+| Minimum system | macOS 14 Sonoma (Intel Macs from 2018/2019 onwards) |
+| Look | Liquid Glass (`glassEffect`) on macOS 26+; translucent materials on macOS 14–15 |
+| USB serial | POSIX `termios` on `/dev/cu.*` |
+| BLE | CoreBluetooth, GATT service of PROTOCOL.md §3.1 |
+| Cryptography | CryptoKit (Curve25519, HKDF-SHA256, SHA-256/512, ChaCha20-Poly1305 IETF) |
+| Keys | Keychain (generic password, this device only) |
+| Code layout | `apps/apple/` Swift package: `CarrierCore` (no UI, reusable by iOS), `CarrierTransport`, the `Carrier` app |
+
+- **Liquid Glass depends on the system, not the processor.** It appears from macOS 26 Tahoe onwards;
+  older systems get the same layout with the classic materials. macOS 26 is the last version for
+  Intel Macs, so in practice Apple silicon Macs on current systems get the glass look.
+- **CryptoKit instead of libsodium:** D-006 allows CryptoKit, and every primitive Carrier v0 uses
+  is in it, so the app has no third-party crypto dependency. Interoperability is proven by the
+  shared test vectors (D-005).
+- **Layout:** proposal A (native three columns, "Detalhes" inspector) plus a menu bar extra was
+  chosen over proposal B (Rádio). There is no theme switcher on macOS (D-003 still applies).
+- **Bluetooth:** BLE only. Classic SPP stays reserved: the firmware uses NimBLE, which has no SPP,
+  and macOS support for SPP is poor.
+- **Build:** SwiftPM, packaged into `Carrier.app` by `apps/apple/build/make-app.sh`, so the app
+  builds from the command line without a checked-in Xcode project. The package also opens in Xcode.

@@ -55,7 +55,7 @@ carrier/
 ├── apps/
 │   ├── windows/        WinUI 3 / C# (.NET): the first app
 │   ├── android/        Kotlin / Jetpack Compose (planned)
-│   └── apple/          Swift / SwiftUI (planned)
+│   └── apple/          Swift / SwiftUI: macOS (beta), iOS later
 ├── firmware/
 │   ├── common/         shared PlatformIO library (framing, header, mesh)
 │   ├── esp32/          serial + BLE

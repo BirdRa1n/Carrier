@@ -20,7 +20,8 @@ Full context: `docs/ARCHITECTURE.md`. Why things are the way they are: `docs/DEC
 |---|---|---|
 | `protocol/` | Specification and test vectors | `PROTOCOL.md` |
 | `apps/windows/` | WinUI 3 / C# app | `apps/windows/README.md`, `docs/design/THEMES.md` |
-| `apps/android/`, `apps/apple/` | Future native apps | `protocol/PROTOCOL.md` |
+| `apps/apple/` | macOS app (SwiftUI); `CarrierCore` is meant to be shared with iOS | `apps/apple/README.md`, `docs/design/MACOS.md` |
+| `apps/android/` | Future native app | `protocol/PROTOCOL.md` |
 | `firmware/` | PlatformIO: `common/`, `esp32/`, `esp8266/` | `firmware/README.md`, `hardware/` |
 | `hardware/` | Wiring and pinouts | `WIRING.md`, `ESP32-WIRING.md` |
 | `docs/` | Architecture, decisions, security, design | — |
@@ -66,6 +67,8 @@ session. Do not commit or switch branches unless the user asks.
 | Firmware | `pio run -d firmware` | `pio test -d firmware -e native` |
 | Windows | `dotnet build apps/windows/Carrier.sln` | `dotnet test apps/windows/Carrier.sln` |
 | Windows release | `apps/windows/build/pack.ps1 -Version <x.y.z-beta.n> -Arch x64` (needs `vpk`) | see `docs/UPDATES.md` |
+| macOS | `swift build --package-path apps/apple` | `swift test --package-path apps/apple` |
+| macOS app bundle | `apps/apple/build/make-app.sh <x.y.z-beta.n>` (universal, ad hoc signed) | `open apps/apple/.build/Carrier.app --args --demo` |
 
 Update this table when new projects appear or the commands change.
 

@@ -173,7 +173,7 @@ setup, flashing, troubleshooting and a serial test tool that exercises two board
 apps/
   windows/        WinUI 3 / C# app (available)
   android/        Kotlin / Jetpack Compose app (planned)
-  apple/          Swift / SwiftUI app (planned)
+  apple/          Swift / SwiftUI: macOS app (beta); shared core for iOS later
 firmware/         ESP32 and ESP8266 firmware (PlatformIO + Arduino + RadioLib)
 protocol/         Protocol specification and test vectors
 hardware/         Wiring and pinouts
